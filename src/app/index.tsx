@@ -1,98 +1,185 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, Text, Pressable, StyleSheet, useWindowDimensions } from "react-native";
+import { useEffect, useRef } from "react";
+import { Animated } from "react-native";
+import RainBackground from "../components/lluvia";
+import { router } from "expo-router";
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+function GlitchHeaderTitle() {
+  const offset = useRef(new Animated.Value(0)).current;
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+  useEffect(() => {
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(offset, { toValue: 2, duration: 90, useNativeDriver: true }),
+        Animated.timing(offset, { toValue: -2, duration: 90, useNativeDriver: true }),
+        Animated.timing(offset, { toValue: 0, duration: 90, useNativeDriver: true }),
+        Animated.delay(2000),
+      ])
+    ).start();
+  }, []);
+
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
+    <View style={styles.glitchWrap}>
+      <Animated.Text
+        style={[styles.glitchLayer, { color: "#F43F5E", transform: [{ translateX: offset }] }]}
+      >
+        SISTEMA S.E.M.K
+      </Animated.Text>
+      <Animated.Text
+        style={[
+          styles.glitchLayer,
+          { color: "#38BDF8", transform: [{ translateX: Animated.multiply(offset, -1) }] },
+        ]}
+      >
+        SISTEMA S.E.M.K
+      </Animated.Text>
+      <Text style={styles.glitchMain}>SISTEMA S.E.M.K</Text>
+    </View>
   );
 }
 
-export default function HomeScreen() {
+export default function Home() {
+  const { width } = useWindowDimensions();
+  const isSmall = width < 380;
+
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+    <View style={styles.container}>
+      <RainBackground />
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+      <View style={styles.cuadro}>
+        <GlitchHeaderTitle />
+        <View style={styles.divider} />
+        <Text style={styles.subtitle}>Retención de atención</Text>
+      </View>
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+      <View style={styles.cCuadro}>
+        <View style={styles.miniCard}>
+          <Text style={styles.miniCardText}>ENFOQUE</Text>
+        </View>
+        <View style={styles.miniCard}>
+          <Text style={styles.miniCardText}>MEMORIA</Text>
+        </View>
+        <View style={styles.miniCard}>
+          <Text style={styles.miniCardText}>ATENCIÓN</Text>
+        </View>
+      </View>
 
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+      <Pressable
+        style={({ pressed }) => [
+          styles.ingresarButton,
+          pressed && styles.ingresarButtonPressed,
+        ]}
+        onPress={() => {
+          router.push("/instrucciones");
+        }}
+      >
+        <Text style={styles.ingresarText}>INGRESAR</Text>
+      </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
+    backgroundColor: "#0F172A",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+    gap: 24,
   },
-  safeArea: {
+
+  cuadro: {
+    width: "92%",
+    maxWidth: 480,
+    backgroundColor: "#1E293B",
+    borderWidth: 2,
+    borderColor: "#38BDF8",
+    paddingVertical: 24,
+    paddingHorizontal: 16,
+    alignItems: "center",
+  },
+
+  glitchWrap: {
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
+
+  glitchLayer: {
+    position: "absolute",
+    fontFamily: "VT323",
+    fontSize: 34,
+    fontWeight: "bold",
+    letterSpacing: 3,
+    opacity: 0.8,
+  },
+
+  glitchMain: {
+    fontFamily: "VT323",
+    fontSize: 34,
+    fontWeight: "bold",
+    color: "#F8FAFC",
+    letterSpacing: 3,
+    textAlign: "center",
+  },
+
+  divider: {
+    width: "100%",
+    height: 1,
+    backgroundColor: "rgba(244,63,94,0.5)",
+    marginVertical: 14,
+  },
+
+  subtitle: {
+    fontFamily: "VT323",
+    color: "#38BDF8",
+    fontSize: 20,
+    textAlign: "center",
+  },
+
+  cCuadro: {
+    width: "92%",
+    maxWidth: 480,
+    flexDirection: "row",
+    gap: 10,
+  },
+
+  miniCard: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
+    backgroundColor: "#0F172A",
+    borderWidth: 2,
+    borderColor: "#38BDF8",
+    paddingVertical: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    opacity: 0.9,
   },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+
+  miniCardText: {
+    fontFamily: "VT323",
+    color: "#38BDF8",
+    fontSize: 15,
+    letterSpacing: 1,
   },
-  title: {
-    textAlign: 'center',
+
+  ingresarButton: {
+    borderWidth: 2,
+    borderColor: "#38BDF8",
+    backgroundColor: "#0F172A",
+    paddingVertical: 14,
+    paddingHorizontal: 40,
   },
-  code: {
-    textTransform: 'uppercase',
+
+  ingresarButtonPressed: {
+    backgroundColor: "#1E293B",
   },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+
+  ingresarText: {
+    fontFamily: "VT323",
+    color: "#F43F5E",
+    fontSize: 20,
+    fontWeight: "900",
+    letterSpacing: 3,
   },
 });
