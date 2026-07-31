@@ -8,7 +8,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, StyleSheet, Animated } from "react-native";
 import { router } from "expo-router";
-import { useSession } from "./session";
+import { useSession } from "@/context/session";
 
 const SART_TOTAL = 54;
 const SART_DURATION = 180; // 3:00

@@ -17,9 +17,9 @@ import React, {
 import { Platform } from "react-native";
 import * as Device from "expo-device";
 import { API_ENDPOINTS } from "@/constants/api";
-
+ 
 // ── Formas de cada bloque, calcadas del backend ──
-
+ 
 export interface UsuarioData {
   nombre: string;
   p_apellido: string;
@@ -29,13 +29,13 @@ export interface UsuarioData {
   id_genero: number | null;
   genero: string; // texto, solo para mostrar en resultados
 }
-
+ 
 export interface AcademicoData {
   id_carrera: number | null;
   carrera: string; // texto, solo para mostrar en resultados
   grado: number;
 }
-
+ 
 export interface DispositivoData {
   horas_celular: string | number;
   apps_distractoras: string[];
@@ -47,7 +47,7 @@ export interface DispositivoData {
   navegador?: string | null;
   tipo_red?: string | null;
 }
-
+ 
 export interface StroopDetalleItem {
   orden: number;
   tipo: string;
@@ -57,7 +57,7 @@ export interface StroopDetalleItem {
   correcto: boolean;
   rt_ms: number;
 }
-
+ 
 export interface StroopData {
   rt_congruente_ms: number;
   rt_incongruente_ms: number;
@@ -71,7 +71,7 @@ export interface StroopData {
   duracion_total_ms: number;
   detalle: StroopDetalleItem[];
 }
-
+ 
 export interface SartData {
   errores_omision: number;
   errores_comision: number;
@@ -84,7 +84,7 @@ export interface SartData {
   rt_desviacion_ms: number;
   duracion_total_ms: number;
 }
-
+ 
 export interface NbackData {
   nivel_n: number;
   pct_aciertos: number;
@@ -97,7 +97,7 @@ export interface NbackData {
   rt_desviacion_ms: number;
   duracion_total_ms: number;
 }
-
+ 
 export interface ComportamientoData {
   cambios_pestana: number;
   segundos_fuera: number;
@@ -106,7 +106,7 @@ export interface ComportamientoData {
   tipo_input: string | null;
   nivel_bateria_pct: number | null;
 }
-
+ 
 interface SessionState {
   usuario: UsuarioData | null;
   academico: AcademicoData | null;
@@ -116,7 +116,7 @@ interface SessionState {
   nback: NbackData | null;
   comportamiento: ComportamientoData;
 }
-
+ 
 const comportamientoInicial: ComportamientoData = {
   cambios_pestana: 0,
   segundos_fuera: 0,
@@ -125,7 +125,7 @@ const comportamientoInicial: ComportamientoData = {
   tipo_input: "touch",
   nivel_bateria_pct: null,
 };
-
+ 
 const estadoInicial: SessionState = {
   usuario: null,
   academico: null,
@@ -135,7 +135,7 @@ const estadoInicial: SessionState = {
   nback: null,
   comportamiento: comportamientoInicial,
 };
-
+ 
 interface SessionContextValue extends SessionState {
   setUsuario: (data: UsuarioData) => void;
   setAcademico: (data: AcademicoData) => void;
@@ -151,9 +151,9 @@ interface SessionContextValue extends SessionState {
   ) => Promise<{ ok: boolean; message?: string; sesion_id?: number }>;
   reset: () => void;
 }
-
+ 
 const SessionContext = createContext<SessionContextValue | undefined>(undefined);
-
+ 
 function detectarInfoDispositivo(): Partial<DispositivoData> {
   return {
     origen: "app-movil",
@@ -161,7 +161,7 @@ function detectarInfoDispositivo(): Partial<DispositivoData> {
     sistema_operativo: `${Platform.OS} ${Platform.Version}`,
   };
 }
-
+ 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuarioState] = useState<UsuarioData | null>(null);
   const [academico, setAcademicoState] = useState<AcademicoData | null>(null);
@@ -172,10 +172,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [comportamiento, setComportamientoState] = useState<ComportamientoData>(
     comportamientoInicial
   );
-
+ 
   const setUsuario = useCallback((data: UsuarioData) => setUsuarioState(data), []);
   const setAcademico = useCallback((data: AcademicoData) => setAcademicoState(data), []);
-
+ 
   const setDispositivo = useCallback((data: Partial<DispositivoData>) => {
     setDispositivoState((prev) => ({
       ...(prev || { horas_celular: "", apps_distractoras: [] }),
@@ -183,15 +183,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       ...data,
     }));
   }, []);
-
+ 
   const setStroop = useCallback((data: StroopData) => setStroopState(data), []);
   const setSart = useCallback((data: SartData) => setSartState(data), []);
   const setNback = useCallback((data: NbackData) => setNbackState(data), []);
-
+ 
   const actualizarComportamiento = useCallback((data: Partial<ComportamientoData>) => {
     setComportamientoState((prev) => ({ ...prev, ...data }));
   }, []);
-
+ 
   // Igual que tracking.js: acumula segundos fuera y en qué test salió
   const registrarCambioPestana = useCallback((segundosFuera: number, testActual: string) => {
     setComportamientoState((prev) => ({
@@ -201,7 +201,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       en_que_test_salio: [...prev.en_que_test_salio, testActual],
     }));
   }, []);
-
+ 
   const buildPayload = useCallback(
     (overrides?: Partial<SessionState>) => {
       const data = {
@@ -232,7 +232,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     [usuario, academico, dispositivo, stroop, sart, nback, comportamiento]
   );
-
+ 
   const enviarSesion = useCallback(
     async (overrides?: Partial<SessionState>) => {
       const payload = buildPayload(overrides);
@@ -254,7 +254,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     [buildPayload]
   );
-
+ 
   const reset = useCallback(() => {
     setUsuarioState(null);
     setAcademicoState(null);
@@ -264,7 +264,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setNbackState(null);
     setComportamientoState(comportamientoInicial);
   }, []);
-
+ 
   return (
     <SessionContext.Provider
       value={{
@@ -292,7 +292,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     </SessionContext.Provider>
   );
 }
-
+ 
 export function useSession() {
   const ctx = useContext(SessionContext);
   if (!ctx) {

@@ -10,7 +10,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, StyleSheet, Animated } from "react-native";
 import { router } from "expo-router";
-import { useSession } from "./session";
+import { useSession } from "@/context/session";
 
 const LETRAS = ["A", "B", "C", "D", "F", "G", "H", "J", "K", "L"];
 const PRACTICA_TOTAL = 10;

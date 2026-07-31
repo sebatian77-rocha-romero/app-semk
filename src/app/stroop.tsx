@@ -9,7 +9,7 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { router } from "expo-router";
-import { useSession } from "./session";
+import { useSession } from "@/context/session";
 
 interface StroopItem {
   word: string;

@@ -1,7 +1,7 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
-import { SessionProvider } from "./session";
+import { SessionProvider } from "@/context/session";
 
 export default function Layout() {
   const [loaded] = useFonts({

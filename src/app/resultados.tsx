@@ -7,7 +7,7 @@
 
 import React, { useMemo, useState } from "react";
 import { View, Text, Pressable, StyleSheet, ScrollView, Animated } from "react-native";
-import { useSession } from "./session";
+import { useSession } from "@/context/session";
 import { API_ENDPOINTS } from "@/constants/api";
 
 const COLORS = {

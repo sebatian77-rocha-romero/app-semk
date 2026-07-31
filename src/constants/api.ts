@@ -14,8 +14,7 @@
 //  - Tu celular y tu PC deben estar en la MISMA red WiFi.
 // ─────────────────────────────────────────────
 
-// 👇 Cambia esta línea cuando tengas tu IP local o tu URL de Railway
-export const API_BASE_URL = "http://TU_IP_LOCAL:3000/api";
+export const API_BASE_URL = "integradora-2-production.up.railway.app";
 
 // Ejemplo cuando despliegues en Railway:
 // export const API_BASE_URL = "https://tu-proyecto.up.railway.app/api";
