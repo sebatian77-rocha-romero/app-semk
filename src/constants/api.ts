@@ -14,7 +14,8 @@
 //  - Tu celular y tu PC deben estar en la MISMA red WiFi.
 // ─────────────────────────────────────────────
 
-export const API_BASE_URL = "integradora-2-production.up.railway.app";
+export const API_BASE_URL =
+  "https://integradora-2-production.up.railway.app/api";
 
 // Ejemplo cuando despliegues en Railway:
 // export const API_BASE_URL = "https://tu-proyecto.up.railway.app/api";
