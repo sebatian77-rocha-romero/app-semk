@@ -371,9 +371,9 @@ const styles = StyleSheet.create({
     backgroundColor: "#0F172A",
   },
   scrollContent: {
-    padding: 20,
-    paddingTop: 60,
-    paddingBottom: 60,
+    padding: 15,
+    paddingTop: 50,
+    paddingBottom: 50,
   },
   backButton: {
     position: "absolute",
@@ -391,14 +391,14 @@ const styles = StyleSheet.create({
   titulo: {
     fontFamily: "VT323",
     color: "#F8FAFC",
-    fontSize: 30,
+    fontSize: 24,
     letterSpacing: 2,
     textAlign: "center",
   },
   tituloSombra: {
     position: "absolute",
     fontFamily: "VT323",
-    fontSize: 30,
+    fontSize: 24,
     letterSpacing: 2,
     textAlign: "center",
     opacity: 0.9,

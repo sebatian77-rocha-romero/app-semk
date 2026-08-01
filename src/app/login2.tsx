@@ -195,6 +195,9 @@ export default function Login() {
                   autoCapitalize="none"
                   autoCorrect={false}
                   style={styles.passwordInput}
+                  blurOnSubmit={false} // Impide que el campo pierda el foco al presionar Enter
+                  returnKeyType="done" // Cambia el botón del teclado a "Listo"
+                  onSubmitEditing={procesarLogin} // Ejecuta el login al presionar Enter
                 />
                 <Pressable onPress={() => setShowPassword(!showPassword)}>
                   <Ionicons

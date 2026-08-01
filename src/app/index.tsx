@@ -139,8 +139,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#0F172A",
     justifyContent: "center",
     alignItems: "center",
-    padding: 20,
-    gap: 24,
+    padding: 15,
+    gap: 18,
   },
 
   cuadro: {
@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
   glitchLayer: {
     position: "absolute",
     fontFamily: "VT323",
-    fontSize: 34,
+    fontSize: 26,
     fontWeight: "bold",
     letterSpacing: 3,
     opacity: 0.8,
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
 
   glitchMain: {
     fontFamily: "VT323",
-    fontSize: 34,
+    fontSize: 26,
     fontWeight: "bold",
     color: "#F8FAFC",
     letterSpacing: 3,

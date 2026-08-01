@@ -56,6 +56,10 @@ function fechaDisplayToISO(fechaDisplay: string): string {
 export default function Registro() {
   const { registrarCuenta } = useSession();
 
+  // REFERENCIAS para los inputs de contraseña
+  const passInputRef = useRef<TextInput>(null);
+  const cPassInputRef = useRef<TextInput>(null);
+
   // Catálogo de géneros cargado desde la API
   const [generos, setGeneros] = useState<SelectOption[]>([]);
   const [cargandoGeneros, setCargandoGeneros] = useState(true);
@@ -313,6 +317,7 @@ export default function Registro() {
                 ]}
               >
                 <TextInput
+                  ref={passInputRef}
                   placeholder="Mínimo 8 caracteres, 1 número, 1 mayúscula"
                   placeholderTextColor="#94A3B8"
                   secureTextEntry={!showPass}
@@ -323,6 +328,11 @@ export default function Registro() {
                   autoCapitalize="none"
                   autoCorrect={false}
                   style={styles.passwordInput}
+                  blurOnSubmit={false}
+                  returnKeyType="next"
+                  onSubmitEditing={() => {
+                    cPassInputRef.current?.focus();
+                  }}
                 />
                 <Pressable onPress={() => setShowPass(!showPass)}>
                   <Ionicons
@@ -341,6 +351,7 @@ export default function Registro() {
                 ]}
               >
                 <TextInput
+                  ref={cPassInputRef}
                   placeholder="Repite tu contraseña"
                   placeholderTextColor="#94A3B8"
                   secureTextEntry={!showCPass}
@@ -351,6 +362,9 @@ export default function Registro() {
                   autoCapitalize="none"
                   autoCorrect={false}
                   style={styles.passwordInput}
+                  blurOnSubmit={false}
+                  returnKeyType="done"
+                  onSubmitEditing={procesarRegistro}
                 />
                 <Pressable onPress={() => setShowCPass(!showCPass)}>
                   <Ionicons

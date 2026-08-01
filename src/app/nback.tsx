@@ -7,10 +7,10 @@
 //  la sesión completa al backend (como hacía enviarResultados()).
 // ─────────────────────────────────────────────
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { View, Text, Pressable, StyleSheet, Animated } from "react-native";
-import { router } from "expo-router";
 import { useSession } from "@/context/session";
+import { router } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 const LETRAS = ["A", "B", "C", "D", "F", "G", "H", "J", "K", "L"];
 const PRACTICA_TOTAL = 10;
@@ -32,7 +32,11 @@ function letraAleatoria(excluir: string | null): string {
   return l;
 }
 
-function construirSecuencia(n: number, total: number, matchRatio = 0.35): ItemSeq[] {
+function construirSecuencia(
+  n: number,
+  total: number,
+  matchRatio = 0.35,
+): ItemSeq[] {
   const seq: ItemSeq[] = [];
   for (let i = 0; i < total; i++) {
     if (i >= n && Math.random() < matchRatio) {
@@ -45,7 +49,14 @@ function construirSecuencia(n: number, total: number, matchRatio = 0.35): ItemSe
   return seq;
 }
 
-type Fase = "intro" | "countdown" | "practica" | "transicion" | "real" | "finished" | "enviando";
+type Fase =
+  | "intro"
+  | "countdown"
+  | "practica"
+  | "transicion"
+  | "real"
+  | "finished"
+  | "enviando";
 
 export default function TestNback() {
   const { setNback, enviarSesion } = useSession();
@@ -81,9 +92,15 @@ export default function TestNback() {
   const timerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const barraAnim = useRef(new Animated.Value(1)).current;
 
-  useEffect(() => { idxRef.current = idx; }, [idx]);
-  useEffect(() => { faseRef.current = fase; }, [fase]);
-  useEffect(() => { secsLeftRef.current = secsLeft; }, [secsLeft]);
+  useEffect(() => {
+    idxRef.current = idx;
+  }, [idx]);
+  useEffect(() => {
+    faseRef.current = fase;
+  }, [fase]);
+  useEffect(() => {
+    secsLeftRef.current = secsLeft;
+  }, [secsLeft]);
 
   const totalFaseActual = () =>
     faseRef.current === "practica" ? PRACTICA_TOTAL : REAL_TOTAL;
@@ -171,7 +188,12 @@ export default function TestNback() {
   }, []);
 
   function coincidir() {
-    if (!waitingRef.current || blankActiveRef.current || faseRef.current === "intro") return;
+    if (
+      !waitingRef.current ||
+      blankActiveRef.current ||
+      faseRef.current === "intro"
+    )
+      return;
     waitingRef.current = false;
     setEsperandoRespuesta(false);
     if (stimTimeoutRef.current) clearTimeout(stimTimeoutRef.current);
@@ -190,7 +212,7 @@ export default function TestNback() {
         setAciertos(aciertosRef.current);
         rtsRef.current.push(rt);
         const avg = Math.round(
-          rtsRef.current.reduce((a, b) => a + b, 0) / rtsRef.current.length
+          rtsRef.current.reduce((a, b) => a + b, 0) / rtsRef.current.length,
         );
         setAvgRt(avg);
       }
@@ -223,7 +245,9 @@ export default function TestNback() {
     const totalLures = seqRef.current.length - totalTargets;
 
     const avg = rtsRef.current.length
-      ? Math.round(rtsRef.current.reduce((a, b) => a + b, 0) / rtsRef.current.length)
+      ? Math.round(
+          rtsRef.current.reduce((a, b) => a + b, 0) / rtsRef.current.length,
+        )
       : 0;
 
     let dev = 0;
@@ -231,8 +255,8 @@ export default function TestNback() {
       dev = Math.round(
         Math.sqrt(
           rtsRef.current.reduce((s, r) => s + Math.pow(r - avg, 2), 0) /
-            rtsRef.current.length
-        )
+            rtsRef.current.length,
+        ),
       );
     }
 
@@ -264,7 +288,7 @@ export default function TestNback() {
         setMensajeFinal("✓ RESULTADOS GUARDADOS");
       } else {
         setMensajeFinal(
-          "⚠ No se pudo guardar en el servidor (revisa tu conexión / backend)."
+          "⚠ No se pudo guardar en el servidor (revisa tu conexión / backend).",
         );
         console.warn("[SEMK] Error al enviar sesión:", respuesta.message);
       }
@@ -329,8 +353,8 @@ export default function TestNback() {
         </Text>
         {enTest && (
           <Text style={styles.fase}>
-            {fase === "practica" ? "PRÁCTICA" : "2-BACK"} · {Math.min(idx + 1, totalFase)}/
-            {totalFase}
+            {fase === "practica" ? "PRÁCTICA" : "2-BACK"} ·{" "}
+            {Math.min(idx + 1, totalFase)}/{totalFase}
           </Text>
         )}
       </View>
@@ -371,10 +395,10 @@ export default function TestNback() {
                   countdownTxt === "¡YA!"
                     ? "#00e676"
                     : countdownTxt === "2"
-                    ? "#ffaa00"
-                    : countdownTxt === "3"
-                    ? "#7b2fff"
-                    : "#ff4444",
+                      ? "#ffaa00"
+                      : countdownTxt === "3"
+                        ? "#7b2fff"
+                        : "#ff4444",
               },
             ]}
           >
@@ -385,11 +409,15 @@ export default function TestNback() {
         {enTest && mostrandoLetra && <Text style={styles.est}>{letraTxt}</Text>}
 
         {enTest && !mostrandoLetra && !!feedbackTxt && (
-          <Text style={[styles.estFeedback, { color: feedbackColor }]}>{feedbackTxt}</Text>
+          <Text style={[styles.estFeedback, { color: feedbackColor }]}>
+            {feedbackTxt}
+          </Text>
         )}
 
         {fase === "transicion" && (
-          <Text style={[styles.estFeedback, { color: "#00e676" }]}>{feedbackTxt}</Text>
+          <Text style={[styles.estFeedback, { color: "#00e676" }]}>
+            {feedbackTxt}
+          </Text>
         )}
 
         {(fase === "finished" || fase === "enviando") && (
@@ -399,7 +427,10 @@ export default function TestNback() {
 
       {enTest && (
         <Pressable
-          style={[styles.btnCoincidir, !esperandoRespuesta && styles.btnCoincidirDisabled]}
+          style={[
+            styles.btnCoincidir,
+            !esperandoRespuesta && styles.btnCoincidirDisabled,
+          ]}
           onPress={coincidir}
           disabled={!esperandoRespuesta}
         >
@@ -411,11 +442,15 @@ export default function TestNback() {
         <View style={styles.stats}>
           <View style={styles.stat}>
             <Text style={styles.statLabel}>ACIERTOS</Text>
-            <Text style={[styles.statValue, { color: "#00e676" }]}>{aciertos}</Text>
+            <Text style={[styles.statValue, { color: "#00e676" }]}>
+              {aciertos}
+            </Text>
           </View>
           <View style={styles.stat}>
             <Text style={styles.statLabel}>ERRORES</Text>
-            <Text style={[styles.statValue, { color: "#F43F5E" }]}>{errores}</Text>
+            <Text style={[styles.statValue, { color: "#F43F5E" }]}>
+              {errores}
+            </Text>
           </View>
           <View style={styles.stat}>
             <Text style={styles.statLabel}>RT PROM.</Text>
@@ -430,10 +465,24 @@ export default function TestNback() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0F172A", padding: 20, paddingTop: 60 },
-  header: { flexDirection: "row", justifyContent: "space-between", marginBottom: 14 },
+  container: {
+    flex: 1,
+    backgroundColor: "#0F172A",
+    padding: 20,
+    paddingTop: 60,
+  },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 14,
+  },
   timer: { fontFamily: "VT323", fontSize: 22, fontWeight: "bold" },
-  fase: { fontFamily: "VT323", color: "#F8FAFC", fontSize: 16, letterSpacing: 1 },
+  fase: {
+    fontFamily: "VT323",
+    color: "#F8FAFC",
+    fontSize: 16,
+    letterSpacing: 1,
+  },
   barraFondo: {
     width: "100%",
     height: 4,
@@ -451,9 +500,24 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     lineHeight: 21,
   },
-  estimuloWrap: { flex: 1, minHeight: 160, alignItems: "center", justifyContent: "center" },
-  est: { fontFamily: "VT323", color: "#7b2fff", fontSize: 100, fontWeight: "bold" },
-  estFeedback: { fontFamily: "VT323", fontSize: 18, textAlign: "center", paddingHorizontal: 20 },
+  estimuloWrap: {
+    flex: 1,
+    minHeight: 160,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  est: {
+    fontFamily: "VT323",
+    color: "#7b2fff",
+    fontSize: 100,
+    fontWeight: "bold",
+  },
+  estFeedback: {
+    fontFamily: "VT323",
+    fontSize: 18,
+    textAlign: "center",
+    paddingHorizontal: 20,
+  },
   countdownText: { fontFamily: "VT323", fontSize: 90, fontWeight: "bold" },
   mensajeFinal: {
     fontFamily: "VT323",
@@ -469,7 +533,12 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 28,
   },
-  btnIniciarText: { fontFamily: "VT323", color: "#7b2fff", fontSize: 22, letterSpacing: 3 },
+  btnIniciarText: {
+    fontFamily: "VT323",
+    color: "#7b2fff",
+    fontSize: 22,
+    letterSpacing: 3,
+  },
   btnCoincidir: {
     borderWidth: 2,
     borderColor: "#7b2fff",
@@ -487,6 +556,16 @@ const styles = StyleSheet.create({
   },
   stats: { flexDirection: "row", justifyContent: "space-around" },
   stat: { alignItems: "center" },
-  statLabel: { fontFamily: "VT323", color: "#F8FAFC", fontSize: 12, letterSpacing: 1 },
-  statValue: { fontFamily: "VT323", fontSize: 18, fontWeight: "bold", marginTop: 2 },
+  statLabel: {
+    fontFamily: "VT323",
+    color: "#F8FAFC",
+    fontSize: 12,
+    letterSpacing: 1,
+  },
+  statValue: {
+    fontFamily: "VT323",
+    fontSize: 18,
+    fontWeight: "bold",
+    marginTop: 2,
+  },
 });

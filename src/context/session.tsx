@@ -1,64 +1,33 @@
-// ─────────────────────────────────────────────
-//  src/context/SessionContext.tsx
-//  "La mochila": guarda todo lo que se va recolectando pantalla por
-//  pantalla (formulario -> stroop -> sart -> nback -> resultados) y
-//  arma el payload EXACTO que espera POST /api/sesion/completa
-//  (routes/sesion.routes.js), reemplazando lo que sessionStorage
-//  hacía en la web.
-// ─────────────────────────────────────────────
-
+// src/context/session.tsx
 import { API_ENDPOINTS } from "@/constants/api";
-import * as Device from "expo-device";
-import {
-  createContext,
-  ReactNode,
-  useCallback,
-  useContext,
-  useState,
-} from "react";
-import { Platform } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { router } from "expo-router";
+import React, { createContext, useContext, useEffect, useState } from "react";
 
-// ── Formas de cada bloque, calcadas del backend ──
-
-export interface UsuarioData {
+// --- Tipos ---
+interface Usuario {
   nombre: string;
   p_apellido: string;
   s_apellido: string;
-  fecha_nac: string; // YYYY-MM-DD
-  edad?: number | "";
-  id_genero: number | null;
-  genero: string; // texto, solo para mostrar en resultados
+  fecha_nac: string;
+  edad: number | "";
+  id_genero: number;
+  genero: string;
 }
 
-export interface AcademicoData {
-  id_carrera: number | null;
-  carrera: string; // texto, solo para mostrar en resultados
+interface Academico {
+  id_carrera: number;
+  carrera: string;
   grado: number;
 }
 
-export interface DispositivoData {
-  horas_celular: string | number;
+interface Dispositivo {
+  horas_celular: string;
   apps_distractoras: string[];
-  tiempo_pantalla_real_min?: number | null;
-  app_mas_usada_real?: string | null;
-  origen?: string;
-  dispositivo?: string | null; // 'movil' | 'escritorio' | 'tablet'
-  sistema_operativo?: string | null;
-  navegador?: string | null;
-  tipo_red?: string | null;
+  dispositivo?: string;
 }
 
-export interface StroopDetalleItem {
-  orden: number;
-  tipo: string;
-  palabra: string;
-  color_tinta: string;
-  respuesta_usuario: string;
-  correcto: boolean;
-  rt_ms: number;
-}
-
-export interface StroopData {
+interface StroopResult {
   rt_congruente_ms: number;
   rt_incongruente_ms: number;
   efecto_stroop_ms: number;
@@ -69,10 +38,10 @@ export interface StroopData {
   total_items: number;
   tasa_error_pct: number;
   duracion_total_ms: number;
-  detalle: StroopDetalleItem[];
+  detalle: any[];
 }
 
-export interface SartData {
+interface SartResult {
   errores_omision: number;
   errores_comision: number;
   aciertos: number;
@@ -85,7 +54,7 @@ export interface SartData {
   duracion_total_ms: number;
 }
 
-export interface NbackData {
+interface NbackResult {
   nivel_n: number;
   pct_aciertos: number;
   aciertos: number;
@@ -98,382 +67,284 @@ export interface NbackData {
   duracion_total_ms: number;
 }
 
-export interface ComportamientoData {
-  cambios_pestana: number;
-  segundos_fuera: number;
-  en_que_test_salio: string[];
-  orientacion: string | null;
-  tipo_input: string | null;
-  nivel_bateria_pct: number | null;
-}
-
-export interface CuentaData {
+interface Cuenta {
   logueado: boolean;
-  usuario_id?: number;
+  id?: number;
   email?: string;
   nombre?: string;
   p_apellido?: string;
   s_apellido?: string;
-  fecha_nac?: string; // YYYY-MM-DD, para prellenar el Formulario
+  fecha_nac?: string;
   id_genero?: number;
-  ultima_sesion_id?: number | null;
+  token?: string;
 }
 
-interface SessionState {
-  usuario: UsuarioData | null;
-  academico: AcademicoData | null;
-  dispositivo: DispositivoData | null;
-  stroop: StroopData | null;
-  sart: SartData | null;
-  nback: NbackData | null;
-  comportamiento: ComportamientoData;
-  cuenta: CuentaData | null;
-}
-
-const comportamientoInicial: ComportamientoData = {
-  cambios_pestana: 0,
-  segundos_fuera: 0,
-  en_que_test_salio: [],
-  orientacion: null,
-  tipo_input: "touch",
-  nivel_bateria_pct: null,
-};
-
-const estadoInicial: SessionState = {
-  usuario: null,
-  academico: null,
-  dispositivo: null,
-  stroop: null,
-  sart: null,
-  nback: null,
-  comportamiento: comportamientoInicial,
-  cuenta: null,
-};
-
-interface SessionContextValue extends SessionState {
-  setUsuario: (data: UsuarioData) => void;
-  setAcademico: (data: AcademicoData) => void;
-  setDispositivo: (data: Partial<DispositivoData>) => void;
-  setStroop: (data: StroopData) => void;
-  setSart: (data: SartData) => void;
-  setNback: (data: NbackData) => void;
-  registrarCambioPestana: (segundosFuera: number, testActual: string) => void;
-  actualizarComportamiento: (data: Partial<ComportamientoData>) => void;
-  buildPayload: (
-    overrides?: Partial<SessionState>,
-  ) => Record<string, any> | null;
-  enviarSesion: (
-    overrides?: Partial<SessionState>,
-  ) => Promise<{ ok: boolean; message?: string; sesion_id?: number }>;
-  reset: () => void;
-  // ── Cuenta (login / registro) ──
+interface SessionContextProps {
+  // Datos del formulario
+  usuario: Usuario | null;
+  academico: Academico | null;
+  dispositivo: Dispositivo | null;
+  // Resultados de tests
+  stroop: StroopResult | null;
+  sart: SartResult | null;
+  nback: NbackResult | null;
+  // Cuenta
+  cuenta: Cuenta | null;
+  // Setters
+  setUsuario: (data: Usuario) => void;
+  setAcademico: (data: Academico) => void;
+  setDispositivo: (data: Dispositivo) => void;
+  setStroop: (data: StroopResult) => void;
+  setSart: (data: SartResult) => void;
+  setNback: (data: NbackResult) => void;
+  // Acciones
   checarSesion: () => Promise<void>;
-  iniciarSesion: (
-    email: string,
-    pass: string,
-  ) => Promise<{
-    ok: boolean;
-    message?: string;
-    ultima_sesion_id?: number | null;
-  }>;
-  registrarCuenta: (
-    payload: Record<string, any>,
-  ) => Promise<{ ok: boolean; message?: string }>;
+  iniciarSesion: (email: string, password: string) => Promise<any>;
+  registrarCuenta: (data: any) => Promise<any>;
   cerrarSesion: () => Promise<void>;
-  // Trae los resultados de una sesión de test ya guardada (para que un
-  // usuario logueado los vea directo, sin repetir los tests).
-  cargarResultadosDeSesion: (
-    idSesion: number,
-  ) => Promise<{ ok: boolean; message?: string }>;
+  enviarSesion: (data: { nback?: NbackResult }) => Promise<any>;
+  cargarResultadosDeSesion: (sesionId: number) => Promise<any>;
 }
 
-const SessionContext = createContext<SessionContextValue | undefined>(
+const SessionContext = createContext<SessionContextProps | undefined>(
   undefined,
 );
 
-function detectarInfoDispositivo(): Partial<DispositivoData> {
-  return {
-    origen: "app-movil",
-    dispositivo:
-      Device.deviceType === Device.DeviceType.TABLET ? "tablet" : "movil",
-    sistema_operativo: `${Platform.OS} ${Platform.Version}`,
-  };
-}
+export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
+  const [usuario, setUsuario] = useState<Usuario | null>(null);
+  const [academico, setAcademico] = useState<Academico | null>(null);
+  const [dispositivo, setDispositivo] = useState<Dispositivo | null>(null);
+  const [stroop, setStroop] = useState<StroopResult | null>(null);
+  const [sart, setSart] = useState<SartResult | null>(null);
+  const [nback, setNback] = useState<NbackResult | null>(null);
+  const [cuenta, setCuenta] = useState<Cuenta | null>(null);
 
-export function SessionProvider({ children }: { children: ReactNode }) {
-  const [usuario, setUsuarioState] = useState<UsuarioData | null>(null);
-  const [academico, setAcademicoState] = useState<AcademicoData | null>(null);
-  const [dispositivo, setDispositivoState] = useState<DispositivoData | null>(
-    null,
-  );
-  const [stroop, setStroopState] = useState<StroopData | null>(null);
-  const [sart, setSartState] = useState<SartData | null>(null);
-  const [nback, setNbackState] = useState<NbackData | null>(null);
-  const [comportamiento, setComportamientoState] = useState<ComportamientoData>(
-    comportamientoInicial,
-  );
-  const [cuenta, setCuentaState] = useState<CuentaData | null>(null);
-
-  const setUsuario = useCallback(
-    (data: UsuarioData) => setUsuarioState(data),
-    [],
-  );
-  const setAcademico = useCallback(
-    (data: AcademicoData) => setAcademicoState(data),
-    [],
-  );
-
-  const setDispositivo = useCallback((data: Partial<DispositivoData>) => {
-    setDispositivoState((prev) => ({
-      ...(prev || { horas_celular: "", apps_distractoras: [] }),
-      ...detectarInfoDispositivo(),
-      ...data,
-    }));
-  }, []);
-
-  const setStroop = useCallback((data: StroopData) => setStroopState(data), []);
-  const setSart = useCallback((data: SartData) => setSartState(data), []);
-  const setNback = useCallback((data: NbackData) => setNbackState(data), []);
-
-  const actualizarComportamiento = useCallback(
-    (data: Partial<ComportamientoData>) => {
-      setComportamientoState((prev) => ({ ...prev, ...data }));
-    },
-    [],
-  );
-
-  // Igual que tracking.js: acumula segundos fuera y en qué test salió
-  const registrarCambioPestana = useCallback(
-    (segundosFuera: number, testActual: string) => {
-      setComportamientoState((prev) => ({
-        ...prev,
-        cambios_pestana: prev.cambios_pestana + 1,
-        segundos_fuera: prev.segundos_fuera + segundosFuera,
-        en_que_test_salio: [...prev.en_que_test_salio, testActual],
-      }));
-    },
-    [],
-  );
-
-  const buildPayload = useCallback(
-    (overrides?: Partial<SessionState>) => {
-      const data = {
-        usuario,
-        academico,
-        dispositivo,
-        stroop,
-        sart,
-        nback,
-        comportamiento,
-        ...overrides,
-      };
-      if (
-        !data.usuario ||
-        !data.academico ||
-        !data.stroop ||
-        !data.sart ||
-        !data.nback
-      ) {
-        console.warn(
-          "[SEMK] buildPayload: faltan datos todavía (usuario/academico/stroop/sart/nback).",
-        );
-        return null;
-      }
-      return {
-        usuario: data.usuario,
-        academico: data.academico,
-        dispositivo: data.dispositivo || {
-          horas_celular: "",
-          apps_distractoras: [],
-        },
-        stroop: data.stroop,
-        sart: data.sart,
-        nback: data.nback,
-        comportamiento: data.comportamiento,
-        // Si hay una cuenta logueada, reutiliza su fila de `usuarios` en
-        // vez de crear una nueva (auth.routes.js / sesion.routes.js ya
-        // manejan esto vía id_usuario_existente).
-        ...(cuenta?.logueado && cuenta.usuario_id
-          ? { id_usuario_existente: cuenta.usuario_id }
-          : {}),
-      };
-    },
-    [
-      usuario,
-      academico,
-      dispositivo,
-      stroop,
-      sart,
-      nback,
-      comportamiento,
-      cuenta,
-    ],
-  );
-
-  const enviarSesion = useCallback(
-    async (overrides?: Partial<SessionState>) => {
-      const payload = buildPayload(overrides);
-      if (!payload) {
-        return {
-          ok: false,
-          message: "Faltan datos por completar antes de enviar.",
-        };
-      }
-      try {
-        const res = await fetch(API_ENDPOINTS.sesionCompleta, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        const json = await res.json();
-        return json;
-      } catch (err: any) {
-        console.error("[SEMK] Error al enviar sesión:", err);
-        return {
-          ok: false,
-          message: err?.message || "Error de red al enviar la sesión.",
-        };
-      }
-    },
-    [buildPayload],
-  );
-
-  // ── Cuenta: calca inicio_sesion.js / registro.js / index.js de la web ──
-  // Usa fetch con credentials:"include" para que la cookie httpOnly
-  // (semk_token) que pone el backend viaje en cada request, igual que
-  // en el navegador.
-  const checarSesion = useCallback(async () => {
+  // --- Obtener token ---
+  const getToken = async (): Promise<string | null> => {
     try {
-      const res = await fetch(API_ENDPOINTS.authMe, { credentials: "include" });
-      const data = await res.json();
-      if (data.ok) setCuentaState(data.logueado ? data : { logueado: false });
-    } catch (err) {
-      console.warn("[SEMK] No se pudo verificar la sesión:", err);
+      const token = await AsyncStorage.getItem("token");
+      return token;
+    } catch (error) {
+      console.error("[SEMK] Error al obtener token:", error);
+      return null;
     }
-  }, []);
+  };
 
-  const iniciarSesion = useCallback(
-    async (email: string, pass: string) => {
-      try {
-        const res = await fetch(API_ENDPOINTS.authLogin, {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, pass }),
-        });
-        const data = await res.json();
-        if (!data.ok)
-          return {
-            ok: false,
-            message: data.message || "Correo o contraseña incorrectos.",
-          };
-
-        // /login solo regresa usuario_id/email/ultima_sesion_id. Para tener
-        // nombre, apellidos, fecha_nac e id_genero (y así prellenar el
-        // Formulario sin volver a preguntar), pedimos el perfil completo.
-        await checarSesion();
-        return { ok: true, ultima_sesion_id: data.ultima_sesion_id };
-      } catch (err: any) {
-        console.error("[SEMK] Error al iniciar sesión:", err);
-        return { ok: false, message: "Error de conexión. Intenta de nuevo." };
-      }
-    },
-    [checarSesion],
-  );
-
-  const registrarCuenta = useCallback(async (payload: Record<string, any>) => {
+  // --- Checar sesión ---
+  const checarSesion = async () => {
     try {
-      const res = await fetch(API_ENDPOINTS.authRegistro, {
+      const token = await AsyncStorage.getItem("token");
+      if (!token) {
+        setCuenta({ logueado: false });
+        return;
+      }
+
+      const response = await fetch(API_ENDPOINTS.authMe, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json();
+
+      if (data.ok && data.data) {
+        setCuenta({
+          logueado: true,
+          id: data.data.id,
+          email: data.data.email,
+          nombre: data.data.nombre,
+          p_apellido: data.data.p_apellido,
+          s_apellido: data.data.s_apellido,
+          fecha_nac: data.data.fecha_nac,
+          id_genero: data.data.id_genero,
+          token: token,
+        });
+      } else {
+        await AsyncStorage.removeItem("token");
+        setCuenta({ logueado: false });
+      }
+    } catch (error) {
+      console.error("[SEMK] Error al checar sesión:", error);
+      setCuenta({ logueado: false });
+    }
+  };
+
+  // --- Iniciar sesión ---
+  const iniciarSesion = async (email: string, password: string) => {
+    try {
+      const response = await fetch(API_ENDPOINTS.authLogin, {
         method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email, pass: password }),
+      });
+
+      const data = await response.json();
+
+      if (data.ok && data.token) {
+        await AsyncStorage.setItem("token", data.token);
+        setCuenta({
+          logueado: true,
+          id: data.usuario?.id,
+          email: data.usuario?.email,
+          nombre: data.usuario?.nombre,
+          p_apellido: data.usuario?.p_apellido,
+          s_apellido: data.usuario?.s_apellido,
+          fecha_nac: data.usuario?.fecha_nac,
+          id_genero: data.usuario?.id_genero,
+          token: data.token,
+        });
+        return { ok: true, ultima_sesion_id: data.ultima_sesion_id };
+      }
+
+      return { ok: false, message: data.message || "Error al iniciar sesión" };
+    } catch (error) {
+      console.error("[SEMK] Error en login:", error);
+      return { ok: false, message: "Error de conexión" };
+    }
+  };
+
+  // --- Registrar cuenta ---
+  const registrarCuenta = async (data: any) => {
+    try {
+      const response = await fetch(API_ENDPOINTS.authRegistro, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(data),
+      });
+
+      const result = await response.json();
+
+      if (result.ok && result.token) {
+        await AsyncStorage.setItem("token", result.token);
+        setCuenta({
+          logueado: true,
+          id: result.usuario?.id,
+          email: result.usuario?.email,
+          nombre: result.usuario?.nombre,
+          p_apellido: result.usuario?.p_apellido,
+          s_apellido: result.usuario?.s_apellido,
+          fecha_nac: result.usuario?.fecha_nac,
+          id_genero: result.usuario?.id_genero,
+          token: result.token,
+        });
+        return { ok: true };
+      }
+
+      return { ok: false, message: result.message || "Error al registrar" };
+    } catch (error) {
+      console.error("[SEMK] Error en registro:", error);
+      return { ok: false, message: "Error de conexión" };
+    }
+  };
+
+  // --- Cerrar sesión ---
+  const cerrarSesion = async () => {
+    try {
+      await AsyncStorage.removeItem("token");
+      setCuenta({ logueado: false });
+      router.replace("/");
+    } catch (error) {
+      console.error("[SEMK] Error al cerrar sesión:", error);
+    }
+  };
+
+  // --- ENVIAR SESIÓN COMPLETA (CORREGIDO) ---
+  const enviarSesion = async (data: { nback?: NbackResult }) => {
+    try {
+      const token = await getToken();
+      if (!token) {
+        console.warn("[SEMK] No hay token, usuario no autenticado");
+        return { ok: false, message: "No autenticado" };
+      }
+
+      const payload = {
+        usuario: usuario || undefined,
+        academico: academico || undefined,
+        dispositivo: dispositivo || undefined,
+        stroop: stroop || undefined,
+        sart: sart || undefined,
+        nback: data.nback || nback || undefined,
+      };
+
+      // Verificar que tengamos datos para enviar
+      if (!payload.stroop || !payload.sart || !payload.nback) {
+        console.warn("[SEMK] Faltan datos de tests para enviar");
+        return { ok: false, message: "Faltan datos de tests" };
+      }
+
+      console.log(
+        "[SEMK] Enviando sesión completa a:",
+        API_ENDPOINTS.sesionCompleta,
+      );
+      console.log("[SEMK] Payload:", JSON.stringify(payload, null, 2));
+
+      const response = await fetch(API_ENDPOINTS.sesionCompleta, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
-      if (!data.ok)
-        return {
-          ok: false,
-          message: data.message || "No se pudo crear la cuenta.",
-        };
 
-      setCuentaState({
-        logueado: true,
-        usuario_id: data.usuario_id,
-        email: data.email,
-        nombre: payload.nombre,
-        p_apellido: payload.p_apellido,
-        s_apellido: payload.s_apellido,
-        fecha_nac: payload.fecha_nac,
-        id_genero: payload.id_genero,
-        ultima_sesion_id: null,
-      });
-      return { ok: true };
-    } catch (err: any) {
-      console.error("[SEMK] Error al registrar:", err);
-      return { ok: false, message: "Error de conexión. Intenta de nuevo." };
-    }
-  }, []);
+      const result = await response.json();
+      console.log("[SEMK] Respuesta del servidor:", result);
 
-  const cerrarSesion = useCallback(async () => {
-    try {
-      await fetch(API_ENDPOINTS.authLogout, {
-        method: "POST",
-        credentials: "include",
-      });
-    } catch (err) {
-      console.warn("[SEMK] Error al cerrar sesión:", err);
-    }
-    setCuentaState({ logueado: false });
-  }, []);
-
-  // Trae una sesión de test ya guardada (GET /api/sesion/:id) y llena la
-  // mochila con ella, para que un usuario logueado vea sus resultados
-  // directamente en /resultados sin tener que repetir los 3 tests.
-  const cargarResultadosDeSesion = useCallback(async (idSesion: number) => {
-    try {
-      const res = await fetch(API_ENDPOINTS.sesionPorId(idSesion));
-      const json = await res.json();
-      if (!json.ok || !json.data) {
-        return {
-          ok: false,
-          message: json.message || "No se pudo cargar tu última sesión.",
-        };
+      if (result.ok) {
+        return { ok: true, sesion_id: result.sesion_id };
       }
 
-      const { usuario: u, stroop: s, sart: sa, nback: nb } = json.data;
-
-      if (u) {
-        setUsuarioState({
-          nombre: u.nombre || "",
-          p_apellido: u.p_apellido || "",
-          s_apellido: u.s_apellido || "",
-          fecha_nac: u.fecha_nac || "",
-          id_genero: u.id_genero ?? null,
-          genero: "",
-        });
-      }
-      if (s) setStroopState({ ...s, detalle: s.detalle || [] });
-      if (sa) setSartState(sa);
-      if (nb) setNbackState(nb);
-
-      return { ok: true };
-    } catch (err: any) {
-      console.error("[SEMK] Error al cargar resultados de sesión:", err);
-      return {
-        ok: false,
-        message: "Error de conexión al cargar tus resultados.",
-      };
+      return { ok: false, message: result.message || "Error al guardar" };
+    } catch (error) {
+      console.error("[SEMK] Error al enviar sesión:", error);
+      const errorMessage =
+        error instanceof Error ? error.message : "Error de conexión";
+      return { ok: false, message: errorMessage };
     }
-  }, []);
+  };
 
-  const reset = useCallback(() => {
-    setUsuarioState(null);
-    setAcademicoState(null);
-    setDispositivoState(null);
-    setStroopState(null);
-    setSartState(null);
-    setNbackState(null);
-    setComportamientoState(comportamientoInicial);
+  // --- Cargar resultados de una sesión ---
+  const cargarResultadosDeSesion = async (sesionId: number) => {
+    try {
+      const token = await getToken();
+      if (!token) {
+        return { ok: false, message: "No autenticado" };
+      }
+
+      const response = await fetch(API_ENDPOINTS.sesionPorId(sesionId), {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json();
+
+      if (data.ok && data.data) {
+        // Cargar los datos en el contexto
+        if (data.data.stroop) setStroop(data.data.stroop);
+        if (data.data.sart) setSart(data.data.sart);
+        if (data.data.nback) setNback(data.data.nback);
+        return { ok: true, data: data.data };
+      }
+
+      return { ok: false, message: data.message || "Error al cargar" };
+    } catch (error) {
+      console.error("[SEMK] Error al cargar resultados:", error);
+      const errorMessage =
+        error instanceof Error ? error.message : "Error de conexión";
+      return { ok: false, message: errorMessage };
+    }
+  };
+
+  // --- Efecto para checar sesión al inicio ---
+  useEffect(() => {
+    checarSesion();
   }, []);
 
   return (
@@ -485,7 +356,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         stroop,
         sart,
         nback,
-        comportamiento,
         cuenta,
         setUsuario,
         setAcademico,
@@ -493,27 +363,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setStroop,
         setSart,
         setNback,
-        registrarCambioPestana,
-        actualizarComportamiento,
-        buildPayload,
-        enviarSesion,
-        reset,
         checarSesion,
         iniciarSesion,
         registrarCuenta,
         cerrarSesion,
+        enviarSesion,
         cargarResultadosDeSesion,
       }}
     >
       {children}
     </SessionContext.Provider>
   );
-}
+};
 
-export function useSession() {
-  const ctx = useContext(SessionContext);
-  if (!ctx) {
-    throw new Error("useSession() debe usarse dentro de <SessionProvider>.");
+export const useSession = () => {
+  const context = useContext(SessionContext);
+  if (!context) {
+    throw new Error("useSession debe usarse dentro de SessionProvider");
   }
-  return ctx;
-}
+  return context;
+};
