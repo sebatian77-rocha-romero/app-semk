@@ -5,10 +5,18 @@
 //  están ahí porque el envío al backend pasó en test-nback.tsx.
 // ─────────────────────────────────────────────
 
-import React, { useMemo, useState } from "react";
-import { View, Text, Pressable, StyleSheet, ScrollView, Animated } from "react-native";
-import { useSession } from "@/context/session";
 import { API_ENDPOINTS } from "@/constants/api";
+import { useSession } from "@/context/session";
+import React, { useMemo, useState } from "react";
+import {
+  Animated,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import BtnVolver from "./../components/Btnvolver";
 
 const COLORS = {
   cyan: "#38BDF8",
@@ -21,7 +29,13 @@ const COLORS = {
   red: "#FF5252",
 };
 
-function Chip({ label, variant }: { label: string; variant?: "violet" | "green" }) {
+function Chip({
+  label,
+  variant,
+}: {
+  label: string;
+  variant?: "violet" | "green";
+}) {
   return (
     <View
       style={[
@@ -43,18 +57,44 @@ function Chip({ label, variant }: { label: string; variant?: "violet" | "green" 
   );
 }
 
-function Badge({ label, tipo }: { label: string; tipo: "good" | "warn" | "bad" }) {
-  const color = tipo === "good" ? COLORS.cyan : tipo === "warn" ? COLORS.amber : COLORS.red;
+function Badge({
+  label,
+  tipo,
+}: {
+  label: string;
+  tipo: "good" | "warn" | "bad";
+}) {
+  const color =
+    tipo === "good" ? COLORS.cyan : tipo === "warn" ? COLORS.amber : COLORS.red;
   return (
-    <View style={[styles.badge, { borderColor: color, backgroundColor: color + "14" }]}>
+    <View
+      style={[
+        styles.badge,
+        { borderColor: color, backgroundColor: color + "14" },
+      ]}
+    >
       <Text style={[styles.badgeText, { color }]}>{label}</Text>
     </View>
   );
 }
 
-function MetricRow({ label, value, tipo }: { label: string; value: string; tipo?: "g" | "y" | "r" }) {
+function MetricRow({
+  label,
+  value,
+  tipo,
+}: {
+  label: string;
+  value: string;
+  tipo?: "g" | "y" | "r";
+}) {
   const color =
-    tipo === "g" ? COLORS.cyan : tipo === "y" ? COLORS.amber : tipo === "r" ? COLORS.red : COLORS.text;
+    tipo === "g"
+      ? COLORS.cyan
+      : tipo === "y"
+        ? COLORS.amber
+        : tipo === "r"
+          ? COLORS.red
+          : COLORS.text;
   return (
     <View style={styles.metricRow}>
       <Text style={styles.mk}>{label}</Text>
@@ -92,7 +132,10 @@ function BarraComparativa({
             styles.barFill,
             {
               backgroundColor: color,
-              width: anim.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }),
+              width: anim.interpolate({
+                inputRange: [0, 1],
+                outputRange: ["0%", "100%"],
+              }),
             },
           ]}
         >
@@ -106,39 +149,50 @@ function BarraComparativa({
 export default function Resultados() {
   const { usuario, academico, dispositivo, stroop, sart, nback } = useSession();
 
-  const [iaTexto, setIaTexto] = useState("Pulsa el botón para recibir tu retroalimentación.");
+  const [iaTexto, setIaTexto] = useState(
+    "Pulsa el botón para recibir tu retroalimentación.",
+  );
   const [iaCargando, setIaCargando] = useState(false);
   const [iaGenerada, setIaGenerada] = useState(false);
   const [iaError, setIaError] = useState(false);
 
   // ── Nombre y chips ──
   const nombreCompleto =
-    [usuario?.nombre, usuario?.p_apellido, usuario?.s_apellido].filter(Boolean).join(" ") ||
-    "Participante";
+    [usuario?.nombre, usuario?.p_apellido, usuario?.s_apellido]
+      .filter(Boolean)
+      .join(" ") || "Participante";
 
   const appTop = dispositivo?.apps_distractoras?.[0];
 
   // ── Score global (igual que renderScore()) ──
   const score = useMemo(() => {
     let s = 0;
-    if (stroop) s += stroop.efecto_stroop_ms < 150 ? 33 : stroop.efecto_stroop_ms < 200 ? 22 : 11;
+    if (stroop)
+      s +=
+        stroop.efecto_stroop_ms < 150
+          ? 33
+          : stroop.efecto_stroop_ms < 200
+            ? 22
+            : 11;
     if (sart) {
       const t = sart.errores_comision + sart.errores_omision;
       s += t <= 2 ? 33 : t <= 5 ? 22 : 11;
     }
-    if (nback) s += nback.pct_aciertos >= 75 ? 34 : nback.pct_aciertos >= 60 ? 23 : 12;
+    if (nback)
+      s += nback.pct_aciertos >= 75 ? 34 : nback.pct_aciertos >= 60 ? 23 : 12;
     return s;
   }, [stroop, sart, nback]);
 
-  const scoreColor = score >= 80 ? COLORS.green : score >= 55 ? COLORS.amber : COLORS.red;
+  const scoreColor =
+    score >= 80 ? COLORS.green : score >= 55 ? COLORS.amber : COLORS.red;
 
   // ── Badges ──
   const badgeStroop = stroop
     ? stroop.efecto_stroop_ms < 150
       ? { label: "ÓPTIMO", tipo: "good" as const }
       : stroop.efecto_stroop_ms < 200
-      ? { label: "MODERADO", tipo: "warn" as const }
-      : { label: "BAJO", tipo: "bad" as const }
+        ? { label: "MODERADO", tipo: "warn" as const }
+        : { label: "BAJO", tipo: "bad" as const }
     : null;
 
   const badgeSart = sart
@@ -147,8 +201,8 @@ export default function Resultados() {
         return tot <= 2
           ? { label: "ÓPTIMO", tipo: "good" as const }
           : tot <= 5
-          ? { label: "MODERADO", tipo: "warn" as const }
-          : { label: "BAJO", tipo: "bad" as const };
+            ? { label: "MODERADO", tipo: "warn" as const }
+            : { label: "BAJO", tipo: "bad" as const };
       })()
     : null;
 
@@ -156,8 +210,8 @@ export default function Resultados() {
     ? nback.pct_aciertos >= 75
       ? { label: "ÓPTIMO", tipo: "good" as const }
       : nback.pct_aciertos >= 60
-      ? { label: "MODERADO", tipo: "warn" as const }
-      : { label: "BAJO", tipo: "bad" as const }
+        ? { label: "MODERADO", tipo: "warn" as const }
+        : { label: "BAJO", tipo: "bad" as const }
     : null;
 
   // ── Interpretaciones (igual que renderInterpretaciones()) ──
@@ -165,24 +219,24 @@ export default function Resultados() {
     ? stroop.efecto_stroop_ms < 150
       ? "Excelente control inhibitorio. Ignoras distractores con facilidad."
       : stroop.efecto_stroop_ms < 200
-      ? `Interferencia moderada (${stroop.efecto_stroop_ms} ms). Algo de dificultad para ignorar información irrelevante.`
-      : `Interferencia alta (${stroop.efecto_stroop_ms} ms). El cerebro tarda considerablemente más ante estímulos conflictivos.`
+        ? `Interferencia moderada (${stroop.efecto_stroop_ms} ms). Algo de dificultad para ignorar información irrelevante.`
+        : `Interferencia alta (${stroop.efecto_stroop_ms} ms). El cerebro tarda considerablemente más ante estímulos conflictivos.`
     : "—";
 
   const interpSart = sart
     ? sart.errores_comision <= 2 && sart.rt_desviacion_ms < 60
       ? "Atención sostenida estable. Mantuviste el foco de forma consistente durante el test."
       : sart.errores_comision > 3 || sart.rt_desviacion_ms > 80
-      ? `Dificultad para mantener foco prolongado. Alta variabilidad (±${sart.rt_desviacion_ms} ms) y ${sart.errores_comision} respuestas impulsivas.`
-      : "Atención sostenida moderada. Algunos lapsos de concentración durante el test."
+        ? `Dificultad para mantener foco prolongado. Alta variabilidad (±${sart.rt_desviacion_ms} ms) y ${sart.errores_comision} respuestas impulsivas.`
+        : "Atención sostenida moderada. Algunos lapsos de concentración durante el test."
     : "—";
 
   const interpNback = nback
     ? nback.pct_aciertos >= 75
       ? "Memoria de trabajo dentro del rango esperado. Buen manejo de información simultánea."
       : nback.pct_aciertos >= 60
-      ? `Memoria de trabajo moderada (${nback.pct_aciertos}%). Cierta dificultad para actualizar información en tiempo real.`
-      : `Memoria de trabajo baja (${nback.pct_aciertos}%). El 2-back resultó exigente, lo cual se asocia con alta exposición a contenido de formato corto.`
+        ? `Memoria de trabajo moderada (${nback.pct_aciertos}%). Cierta dificultad para actualizar información en tiempo real.`
+        : `Memoria de trabajo baja (${nback.pct_aciertos}%). El 2-back resultó exigente, lo cual se asocia con alta exposición a contenido de formato corto.`
     : "—";
 
   const interpPeor = useMemo(() => {
@@ -190,17 +244,24 @@ export default function Resultados() {
     const mapa: [string, number][] = [
       [
         "Atención selectiva (Stroop)",
-        stroop.efecto_stroop_ms > 200 ? 0 : stroop.efecto_stroop_ms > 150 ? 1 : 2,
+        stroop.efecto_stroop_ms > 200
+          ? 0
+          : stroop.efecto_stroop_ms > 150
+            ? 1
+            : 2,
       ],
       [
         "Atención sostenida (SART)",
         sart.errores_comision + sart.errores_omision > 5
           ? 0
           : sart.errores_comision + sart.errores_omision > 2
-          ? 1
-          : 2,
+            ? 1
+            : 2,
       ],
-      ["Memoria de trabajo (N-Back)", nback.pct_aciertos < 60 ? 0 : nback.pct_aciertos < 75 ? 1 : 2],
+      [
+        "Memoria de trabajo (N-Back)",
+        nback.pct_aciertos < 60 ? 0 : nback.pct_aciertos < 75 ? 1 : 2,
+      ],
     ];
     const peor = [...mapa].sort((a, b) => a[1] - b[1])[0];
     return `${peor[0]} — presenta mayor oportunidad de mejora según los resultados obtenidos.`;
@@ -211,7 +272,7 @@ export default function Resultados() {
     stroop?.rt_incongruente_ms || 0,
     sart?.rt_promedio_ms || 0,
     nback?.rt_promedio_ms || 0,
-    700
+    700,
   );
 
   // ── Retroalimentación IA ──
@@ -240,7 +301,9 @@ Escribe una retroalimentación en español de exactamente 3 párrafos cortos. P�
       setIaGenerada(true);
     } catch (err) {
       console.error("[SEMK] Error IA:", err);
-      setIaTexto("Error al conectar con la IA. Verifica tu conexión e intenta de nuevo.");
+      setIaTexto(
+        "Error al conectar con la IA. Verifica tu conexión e intenta de nuevo.",
+      );
       setIaError(true);
     } finally {
       setIaCargando(false);
@@ -255,7 +318,9 @@ Escribe una retroalimentación en español de exactamente 3 párrafos cortos. P�
           <Text style={styles.pageTitle}>RESULTADOS</Text>
           <View style={styles.puntajeBox}>
             <Text style={styles.puntajeLabel}>SCORE</Text>
-            <Text style={[styles.puntajeValor, { color: scoreColor }]}>{score}</Text>
+            <Text style={[styles.puntajeValor, { color: scoreColor }]}>
+              {score}
+            </Text>
             <Text style={styles.puntajeSub}>/ 100</Text>
           </View>
         </View>
@@ -264,12 +329,19 @@ Escribe una retroalimentación en español de exactamente 3 párrafos cortos. P�
         <Text style={styles.userName}>{nombreCompleto}</Text>
         <View style={styles.chipsRow}>
           {academico?.carrera ? <Chip label={academico.carrera} /> : null}
-          {academico?.grado ? <Chip label={`Grado ${academico.grado}`} /> : null}
+          {academico?.grado ? (
+            <Chip label={`Grado ${academico.grado}`} />
+          ) : null}
           {dispositivo?.horas_celular ? (
-            <Chip label={`${dispositivo.horas_celular} hrs/día celular`} variant="violet" />
+            <Chip
+              label={`${dispositivo.horas_celular} hrs/día celular`}
+              variant="violet"
+            />
           ) : null}
           {appTop ? <Chip label={appTop} variant="green" /> : null}
-          {dispositivo?.dispositivo ? <Chip label={dispositivo.dispositivo} /> : null}
+          {dispositivo?.dispositivo ? (
+            <Chip label={dispositivo.dispositivo} />
+          ) : null}
         </View>
 
         <View style={styles.linea} />
@@ -277,14 +349,32 @@ Escribe una retroalimentación en español de exactamente 3 párrafos cortos. P�
         {/* ── Cards de cada test ── */}
         <View style={styles.cRes}>
           <View style={styles.resultCard}>
-            <Text style={[styles.cardTitulo, { color: COLORS.cyan }]}>TEST STROOP</Text>
+            <Text style={[styles.cardTitulo, { color: COLORS.cyan }]}>
+              TEST STROOP
+            </Text>
             {stroop ? (
               <>
-                <MetricRow label="RT congruente" value={`${stroop.rt_congruente_ms} ms`} tipo="g" />
-                <MetricRow label="RT incongruente" value={`${stroop.rt_incongruente_ms} ms`} tipo="y" />
-                <MetricRow label="Efecto Stroop" value={`${stroop.efecto_stroop_ms} ms`} />
-                <MetricRow label="Tasa de error" value={`${stroop.tasa_error_pct}%`} />
-                {badgeStroop && <Badge label={badgeStroop.label} tipo={badgeStroop.tipo} />}
+                <MetricRow
+                  label="RT congruente"
+                  value={`${stroop.rt_congruente_ms} ms`}
+                  tipo="g"
+                />
+                <MetricRow
+                  label="RT incongruente"
+                  value={`${stroop.rt_incongruente_ms} ms`}
+                  tipo="y"
+                />
+                <MetricRow
+                  label="Efecto Stroop"
+                  value={`${stroop.efecto_stroop_ms} ms`}
+                />
+                <MetricRow
+                  label="Tasa de error"
+                  value={`${stroop.tasa_error_pct}%`}
+                />
+                {badgeStroop && (
+                  <Badge label={badgeStroop.label} tipo={badgeStroop.tipo} />
+                )}
               </>
             ) : (
               <Text style={styles.sinDatos}>—</Text>
@@ -292,14 +382,33 @@ Escribe una retroalimentación en español de exactamente 3 párrafos cortos. P�
           </View>
 
           <View style={styles.resultCard}>
-            <Text style={[styles.cardTitulo, { color: COLORS.red }]}>TEST SART</Text>
+            <Text style={[styles.cardTitulo, { color: COLORS.red }]}>
+              TEST SART
+            </Text>
             {sart ? (
               <>
-                <MetricRow label="Comisiones" value={String(sart.errores_comision)} tipo="r" />
-                <MetricRow label="Omisiones" value={String(sart.errores_omision)} tipo="y" />
-                <MetricRow label="RT promedio" value={`${sart.rt_promedio_ms} ms`} tipo="g" />
-                <MetricRow label="Variabilidad" value={`±${sart.rt_desviacion_ms} ms`} />
-                {badgeSart && <Badge label={badgeSart.label} tipo={badgeSart.tipo} />}
+                <MetricRow
+                  label="Comisiones"
+                  value={String(sart.errores_comision)}
+                  tipo="r"
+                />
+                <MetricRow
+                  label="Omisiones"
+                  value={String(sart.errores_omision)}
+                  tipo="y"
+                />
+                <MetricRow
+                  label="RT promedio"
+                  value={`${sart.rt_promedio_ms} ms`}
+                  tipo="g"
+                />
+                <MetricRow
+                  label="Variabilidad"
+                  value={`±${sart.rt_desviacion_ms} ms`}
+                />
+                {badgeSart && (
+                  <Badge label={badgeSart.label} tipo={badgeSart.tipo} />
+                )}
               </>
             ) : (
               <Text style={styles.sinDatos}>—</Text>
@@ -307,14 +416,32 @@ Escribe una retroalimentación en español de exactamente 3 párrafos cortos. P�
           </View>
 
           <View style={styles.resultCard}>
-            <Text style={[styles.cardTitulo, { color: COLORS.green }]}>TEST N-BACK</Text>
+            <Text style={[styles.cardTitulo, { color: COLORS.green }]}>
+              TEST N-BACK
+            </Text>
             {nback ? (
               <>
-                <MetricRow label="% aciertos" value={`${nback.pct_aciertos}%`} />
-                <MetricRow label="RT promedio" value={`${nback.rt_promedio_ms} ms`} tipo="y" />
-                <MetricRow label="Omisiones" value={String(nback.errores_omision)} tipo="y" />
-                <MetricRow label="Falsos positivos" value={String(nback.errores_comision)} />
-                {badgeNback && <Badge label={badgeNback.label} tipo={badgeNback.tipo} />}
+                <MetricRow
+                  label="% aciertos"
+                  value={`${nback.pct_aciertos}%`}
+                />
+                <MetricRow
+                  label="RT promedio"
+                  value={`${nback.rt_promedio_ms} ms`}
+                  tipo="y"
+                />
+                <MetricRow
+                  label="Omisiones"
+                  value={String(nback.errores_omision)}
+                  tipo="y"
+                />
+                <MetricRow
+                  label="Falsos positivos"
+                  value={String(nback.errores_comision)}
+                />
+                {badgeNback && (
+                  <Badge label={badgeNback.label} tipo={badgeNback.tipo} />
+                )}
               </>
             ) : (
               <Text style={styles.sinDatos}>—</Text>
@@ -324,7 +451,9 @@ Escribe una retroalimentación en español de exactamente 3 párrafos cortos. P�
 
         {/* ── Gráfica comparativa ── */}
         <View style={styles.graficaCard}>
-          <Text style={styles.graficaTitulo}>TIEMPO DE REACCIÓN COMPARATIVO</Text>
+          <Text style={styles.graficaTitulo}>
+            TIEMPO DE REACCIÓN COMPARATIVO
+          </Text>
           <BarraComparativa
             label="STROOP CONG."
             ms={stroop?.rt_congruente_ms || 0}
@@ -382,12 +511,18 @@ Escribe una retroalimentación en español de exactamente 3 párrafos cortos. P�
             <View style={{ flex: 1 }}>
               <Text style={styles.iaTitulo}>ANÁLISIS PERSONALIZADO</Text>
               <Text style={styles.iaSubtitulo}>
-                Generado con base en tu perfil cognitivo y hábitos de uso digital
+                Generado con base en tu perfil cognitivo y hábitos de uso
+                digital
               </Text>
             </View>
           </View>
 
-          <Text style={[styles.iaBody, !iaGenerada && !iaError && styles.iaBodyMuted]}>
+          <Text
+            style={[
+              styles.iaBody,
+              !iaGenerada && !iaError && styles.iaBodyMuted,
+            ]}
+          >
             {iaTexto}
           </Text>
 
@@ -400,19 +535,22 @@ Escribe una retroalimentación en español de exactamente 3 párrafos cortos. P�
               {iaCargando
                 ? "[ ANALIZANDO... ]"
                 : iaGenerada
-                ? "[ REGENERAR ]"
-                : iaError
-                ? "[ INTENTAR DE NUEVO ]"
-                : "[ GENERAR RETROALIMENTACIÓN ]"}
+                  ? "[ REGENERAR ]"
+                  : iaError
+                    ? "[ INTENTAR DE NUEVO ]"
+                    : "[ GENERAR RETROALIMENTACIÓN ]"}
             </Text>
           </Pressable>
         </View>
 
         <View style={styles.privacyNote}>
           <Text style={styles.privacyText}>
-            DATOS USADOS EXCLUSIVAMENTE CON FINES DE INVESTIGACIÓN ACADÉMICA · UTD 2026
+            DATOS USADOS EXCLUSIVAMENTE CON FINES DE INVESTIGACIÓN ACADÉMICA ·
+            UTD 2026
           </Text>
         </View>
+
+        <BtnVolver />
       </ScrollView>
     </View>
   );
@@ -445,12 +583,27 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 16,
   },
-  puntajeLabel: { fontFamily: "VT323", fontSize: 11, color: COLORS.dim, letterSpacing: 2 },
+  puntajeLabel: {
+    fontFamily: "VT323",
+    fontSize: 11,
+    color: COLORS.dim,
+    letterSpacing: 2,
+  },
   puntajeValor: { fontFamily: "VT323", fontSize: 34, lineHeight: 36 },
   puntajeSub: { fontFamily: "VT323", fontSize: 11, color: COLORS.dim },
 
-  userName: { fontFamily: "VT323", fontSize: 20, color: COLORS.text, marginBottom: 8 },
-  chipsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 14 },
+  userName: {
+    fontFamily: "VT323",
+    fontSize: 20,
+    color: COLORS.text,
+    marginBottom: 8,
+  },
+  chipsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginBottom: 14,
+  },
   chip: {
     borderWidth: 1,
     borderColor: COLORS.dim,
@@ -458,11 +611,27 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     paddingHorizontal: 10,
   },
-  chipViolet: { borderColor: COLORS.cyan, backgroundColor: "rgba(56,189,248,0.08)" },
-  chipGreen: { borderColor: COLORS.pink, backgroundColor: "rgba(244,63,94,0.08)" },
-  chipText: { fontFamily: "VT323", fontSize: 13, color: COLORS.dim, letterSpacing: 1 },
+  chipViolet: {
+    borderColor: COLORS.cyan,
+    backgroundColor: "rgba(56,189,248,0.08)",
+  },
+  chipGreen: {
+    borderColor: COLORS.pink,
+    backgroundColor: "rgba(244,63,94,0.08)",
+  },
+  chipText: {
+    fontFamily: "VT323",
+    fontSize: 13,
+    color: COLORS.dim,
+    letterSpacing: 1,
+  },
 
-  linea: { height: 1, backgroundColor: COLORS.cyan, marginBottom: 18, opacity: 0.5 },
+  linea: {
+    height: 1,
+    backgroundColor: COLORS.cyan,
+    marginBottom: 18,
+    opacity: 0.5,
+  },
 
   cRes: { gap: 12, marginBottom: 20 },
   resultCard: {
@@ -473,7 +642,12 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 6,
   },
-  cardTitulo: { fontFamily: "VT323", fontSize: 20, letterSpacing: 1, marginBottom: 4 },
+  cardTitulo: {
+    fontFamily: "VT323",
+    fontSize: 20,
+    letterSpacing: 1,
+    marginBottom: 4,
+  },
   sinDatos: { color: COLORS.dim, fontFamily: "VT323" },
 
   metricRow: {
@@ -511,7 +685,12 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     marginBottom: 14,
   },
-  barRow: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 10 },
+  barRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 10,
+  },
   barLabel: { fontFamily: "VT323", fontSize: 12, color: COLORS.dim, width: 90 },
   barBg: {
     flex: 1,
@@ -557,7 +736,12 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     marginBottom: 4,
   },
-  interpVal: { fontFamily: "VT323", fontSize: 14, color: COLORS.text, lineHeight: 20 },
+  interpVal: {
+    fontFamily: "VT323",
+    fontSize: 14,
+    color: COLORS.text,
+    lineHeight: 20,
+  },
 
   iaCard: {
     backgroundColor: "rgba(15,23,42,0.6)",
@@ -567,7 +751,12 @@ const styles = StyleSheet.create({
     padding: 18,
     marginBottom: 20,
   },
-  iaHeader: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 12 },
+  iaHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 12,
+  },
   iaIcon: {
     width: 36,
     height: 36,
@@ -578,7 +767,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  iaTitulo: { fontFamily: "VT323", fontSize: 16, color: COLORS.green, letterSpacing: 1 },
+  iaTitulo: {
+    fontFamily: "VT323",
+    fontSize: 16,
+    color: COLORS.green,
+    letterSpacing: 1,
+  },
   iaSubtitulo: { fontFamily: "VT323", fontSize: 12, color: COLORS.dim },
   iaBody: {
     fontFamily: "VT323",
@@ -590,7 +784,11 @@ const styles = StyleSheet.create({
     paddingLeft: 12,
     marginBottom: 14,
   },
-  iaBodyMuted: { color: COLORS.dim, fontStyle: "italic", borderLeftColor: COLORS.dim },
+  iaBodyMuted: {
+    color: COLORS.dim,
+    fontStyle: "italic",
+    borderLeftColor: COLORS.dim,
+  },
   iaBtn: {
     borderWidth: 1,
     borderColor: COLORS.green,
@@ -599,7 +797,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   iaBtnDisabled: { opacity: 0.5 },
-  iaBtnText: { fontFamily: "VT323", color: COLORS.green, fontSize: 15, letterSpacing: 2 },
+  iaBtnText: {
+    fontFamily: "VT323",
+    color: COLORS.green,
+    fontSize: 15,
+    letterSpacing: 2,
+  },
 
   privacyNote: {
     borderWidth: 1,

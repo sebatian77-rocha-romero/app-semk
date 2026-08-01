@@ -24,6 +24,7 @@ export const API_ENDPOINTS = {
   generos: `${API_BASE_URL}/sesion/generos`,
   carreras: `${API_BASE_URL}/sesion/carreras`,
   sesionCompleta: `${API_BASE_URL}/sesion/completa`,
+  sesionPorId: (id: number | string) => `${API_BASE_URL}/sesion/${id}`,
   retroalimentacion: `${API_BASE_URL}/sesion/retroalimentacion`,
   health: `${API_BASE_URL}/health`,
   // ── Autenticación (misma API que usa la web: inicio_sesion.js / registro.js) ──

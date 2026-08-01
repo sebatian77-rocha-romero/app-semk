@@ -1,5 +1,16 @@
+// ─────────────────────────────────────────────
+//  src/app/registro.tsx
+//  Pantalla de CREAR CUENTA (registro real).
+//  Antes este archivo era una copia de login2.tsx; ahora llama a
+//  registrarCuenta() del SessionContext, que pega a POST /api/auth/registro
+//  con los campos exactos que valida auth.routes.js:
+//  nombre, p_apellido, s_apellido?, fecha_nac (YYYY-MM-DD), id_genero,
+//  email, pass (min 8, 1 número, 1 mayúscula), c_pass (=== pass).
+// ─────────────────────────────────────────────
+
 import AnimatedBackground from "@/components/AnimatedBackground";
 import Particles from "@/components/Particles";
+import { API_ENDPOINTS } from "@/constants/api";
 import { useSession } from "@/context/session";
 import { Ionicons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
@@ -7,40 +18,129 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
-    ActivityIndicator,
-    Animated,
-    Easing,
-    Pressable,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Animated,
+  Easing,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
+import SelectField, { SelectOption } from "../components/select";
 
-export default function Login() {
-  const { iniciarSesion } = useSession();
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Da formato DD/MM/AAAA mientras el usuario escribe solo dígitos.
+function formatearFechaInput(texto: string): string {
+  const digitos = texto.replace(/\D/g, "").slice(0, 8); // máx 8 dígitos: DDMMAAAA
+  const dia = digitos.slice(0, 2);
+  const mes = digitos.slice(2, 4);
+  const anio = digitos.slice(4, 8);
+
+  if (digitos.length <= 2) return dia;
+  if (digitos.length <= 4) return `${dia}/${mes}`;
+  return `${dia}/${mes}/${anio}`;
+}
+
+// Convierte DD/MM/AAAA (lo que ve el usuario) a AAAA-MM-DD (lo que espera el backend).
+function fechaDisplayToISO(fechaDisplay: string): string {
+  const [dia, mes, anio] = fechaDisplay.split("/");
+  if (!dia || !mes || !anio || anio.length < 4) return "";
+  return `${anio}-${mes}-${dia}`;
+}
+
+export default function Registro() {
+  const { registrarCuenta } = useSession();
+
+  // Catálogo de géneros cargado desde la API
+  const [generos, setGeneros] = useState<SelectOption[]>([]);
+  const [cargandoGeneros, setCargandoGeneros] = useState(true);
+
+  // Campos del formulario
+  const [nombre, setNombre] = useState("");
+  const [pApellido, setPApellido] = useState("");
+  const [sApellido, setSApellido] = useState("");
+  const [fechaNac, setFechaNac] = useState("");
+  const [genero, setGenero] = useState("");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
+  const [pass, setPass] = useState("");
+  const [cPass, setCPass] = useState("");
+  const [showPass, setShowPass] = useState(false);
+  const [showCPass, setShowCPass] = useState(false);
+
   const [emailFocused, setEmailFocused] = useState(false);
-  const [passwordFocused, setPasswordFocused] = useState(false);
+  const [passFocused, setPassFocused] = useState(false);
+  const [cPassFocused, setCPassFocused] = useState(false);
+
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
 
-  async function procesarLogin() {
+  useEffect(() => {
+    cargarGeneros();
+  }, []);
+
+  async function cargarGeneros() {
+    try {
+      const res = await fetch(API_ENDPOINTS.generos);
+      const json = await res.json();
+      if (json.ok && json.data?.length) {
+        setGeneros(
+          json.data.map((g: any) => ({ label: g.descr, value: String(g.id) })),
+        );
+      }
+    } catch (err) {
+      console.warn("[SEMK] No se pudieron cargar géneros:", err);
+    } finally {
+      setCargandoGeneros(false);
+    }
+  }
+
+  function validar(fechaNacISO: string): string | null {
+    if (!nombre.trim()) return "Ingresa tu nombre.";
+    if (!pApellido.trim()) return "Ingresa tu primer apellido.";
+    if (!fechaNacISO) return "Ingresa tu fecha de nacimiento (DD/MM/AAAA).";
+    if (!genero) return "Selecciona tu género.";
+    if (!email.trim() || !EMAIL_RE.test(email.trim()))
+      return "Ingresa un correo electrónico válido.";
+    if (pass.length < 8)
+      return "La contraseña debe tener al menos 8 caracteres.";
+    if (!/[0-9]/.test(pass))
+      return "La contraseña debe incluir al menos un número.";
+    if (!/[A-Z]/.test(pass))
+      return "La contraseña debe incluir al menos una mayúscula.";
+    if (cPass !== pass) return "Las contraseñas no coinciden.";
+    return null;
+  }
+
+  async function procesarRegistro() {
     setError("");
-    if (!email.trim() || !password) {
-      setError("Ingresa tu correo y contraseña.");
+    const fechaNacISO = fechaDisplayToISO(fechaNac);
+
+    const mensaje = validar(fechaNacISO);
+    if (mensaje) {
+      setError(mensaje);
       return;
     }
 
     setCargando(true);
-    const res = await iniciarSesion(email.trim(), password);
+    const res = await registrarCuenta({
+      nombre: nombre.trim(),
+      p_apellido: pApellido.trim(),
+      s_apellido: sApellido.trim() || null,
+      fecha_nac: fechaNacISO,
+      id_genero: parseInt(genero, 10),
+      email: email.trim(),
+      pass,
+      c_pass: cPass,
+    });
     setCargando(false);
 
     if (!res.ok) {
-      setError(res.message || "Correo o contraseña incorrectos.");
+      setError(res.message || "No se pudo crear la cuenta.");
       return;
     }
 
@@ -87,113 +187,210 @@ export default function Login() {
       <AnimatedBackground />
       <Particles />
 
-      <Animated.View
-        style={{
-          opacity: fade,
-          transform: [{ translateY: translate }],
-        }}
+      <KeyboardAvoidingView
+        style={{ flex: 1, width: "100%" }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <BlurView intensity={35} tint="dark" style={styles.card}>
-          <Pressable style={styles.backButton} onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={24} color="#38BDF8" />
-          </Pressable>
-
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
           <Animated.View
-            style={[
-              styles.shine,
-              {
-                transform: [{ translateX: shine }, { rotate: "25deg" }],
-              },
-            ]}
+            style={{
+              opacity: fade,
+              transform: [{ translateY: translate }],
+            }}
           >
-            <LinearGradient
-              colors={["transparent", "rgba(255,255,255,.15)", "transparent"]}
-              style={{ flex: 1 }}
-            />
-          </Animated.View>
+            <BlurView intensity={35} tint="dark" style={styles.card}>
+              <Pressable
+                style={styles.backButton}
+                onPress={() => router.back()}
+              >
+                <Ionicons name="arrow-back" size={24} color="#38BDF8" />
+              </Pressable>
 
-          {/* Título con efecto glitch similar al CSS */}
-          <View style={styles.titleContainer}>
-            <Text style={[styles.title, styles.titleGlitch1]}>
-              INICIAR SESIÓN
-            </Text>
-            <Text style={[styles.title, styles.titleGlitch2]}>
-              INICIAR SESIÓN
-            </Text>
-            <Text style={styles.title}>INICIAR SESIÓN</Text>
-          </View>
+              <Animated.View
+                style={[
+                  styles.shine,
+                  {
+                    transform: [{ translateX: shine }, { rotate: "25deg" }],
+                  },
+                ]}
+              >
+                <LinearGradient
+                  colors={[
+                    "transparent",
+                    "rgba(255,255,255,.15)",
+                    "transparent",
+                  ]}
+                  style={{ flex: 1 }}
+                />
+              </Animated.View>
 
-          <Text style={styles.subtitle}>
-            Ingrese sus credenciales para continuar
-          </Text>
+              {/* Título con efecto glitch similar al CSS */}
+              <View style={styles.titleContainer}>
+                <Text style={[styles.title, styles.titleGlitch1]}>
+                  CREAR CUENTA
+                </Text>
+                <Text style={[styles.title, styles.titleGlitch2]}>
+                  CREAR CUENTA
+                </Text>
+                <Text style={styles.title}>CREAR CUENTA</Text>
+              </View>
 
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+              <Text style={styles.subtitle}>
+                Regístrate para guardar tu historial de sesiones
+              </Text>
 
-          <Text style={styles.label}>Correo electrónico</Text>
-          <TextInput
-            placeholder="tucorreo@ejemplo.com"
-            placeholderTextColor="#94A3B8"
-            value={email}
-            onChangeText={setEmail}
-            onFocus={() => setEmailFocused(true)}
-            onBlur={() => setEmailFocused(false)}
-            style={[styles.input, emailFocused && styles.inputFocused]}
-          />
+              {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-          <Text style={styles.label}>Contraseña</Text>
-          <View
-            style={[
-              styles.passwordContainer,
-              passwordFocused && styles.passwordContainerFocused,
-            ]}
-          >
-            <TextInput
-              placeholder="Tu contraseña"
-              placeholderTextColor="#94A3B8"
-              secureTextEntry={!showPassword}
-              value={password}
-              onChangeText={setPassword}
-              onFocus={() => setPasswordFocused(true)}
-              onBlur={() => setPasswordFocused(false)}
-              style={styles.passwordInput}
-            />
-            <Pressable onPress={() => setShowPassword(!showPassword)}>
-              <Ionicons
-                name={showPassword ? "eye" : "eye-off"}
-                color="#38BDF8"
-                size={22}
+              <Text style={styles.label}>Primer apellido</Text>
+              <TextInput
+                placeholder="Apellido"
+                placeholderTextColor="#94A3B8"
+                value={pApellido}
+                onChangeText={setPApellido}
+                style={styles.input}
               />
-            </Pressable>
-          </View>
 
-          <Pressable
-            android_ripple={{ color: "#1E40AF" }}
-            disabled={cargando}
-            onPress={procesarLogin}
-            style={({ pressed }) => [
-              {
-                transform: [{ scale: pressed ? 0.95 : 1 }],
-                opacity: cargando ? 0.7 : 1,
-              },
-            ]}
-          >
-            <View style={styles.buttonWrapper}>
-              {cargando ? (
-                <ActivityIndicator color="#38BDF8" />
-              ) : (
-                <Text style={styles.buttonText}>INICIAR SESIÓN</Text>
-              )}
-            </View>
-          </Pressable>
+              <Text style={styles.label}>Segundo apellido (opcional)</Text>
+              <TextInput
+                placeholder="Apellido"
+                placeholderTextColor="#94A3B8"
+                value={sApellido}
+                onChangeText={setSApellido}
+                style={styles.input}
+              />
 
-          <Pressable onPress={() => router.push("/registro")}>
-            <Text style={styles.linkRegistro}>
-              ¿No tienes cuenta?{" "}
-              <Text style={styles.linkRegistroFuerte}>Regístrate</Text>
-            </Text>
-          </Pressable>
-        </BlurView>
-      </Animated.View>
+              <Text style={styles.label}>Nombre</Text>
+              <TextInput
+                placeholder="Nombre"
+                placeholderTextColor="#94A3B8"
+                value={nombre}
+                onChangeText={setNombre}
+                style={styles.input}
+              />
+
+              <Text style={styles.label}>Fecha de nacimiento</Text>
+              <TextInput
+                placeholder="DD/MM/AAAA"
+                placeholderTextColor="#94A3B8"
+                value={fechaNac}
+                onChangeText={(texto) =>
+                  setFechaNac(formatearFechaInput(texto))
+                }
+                keyboardType="number-pad"
+                maxLength={10}
+                style={styles.input}
+              />
+
+              <SelectField
+                label="Género"
+                value={genero}
+                onChange={setGenero}
+                options={generos}
+                loading={cargandoGeneros}
+              />
+
+              <Text style={styles.label}>Correo electrónico</Text>
+              <TextInput
+                placeholder="tucorreo@ejemplo.com"
+                placeholderTextColor="#94A3B8"
+                value={email}
+                onChangeText={setEmail}
+                onFocus={() => setEmailFocused(true)}
+                onBlur={() => setEmailFocused(false)}
+                autoCapitalize="none"
+                keyboardType="email-address"
+                style={[styles.input, emailFocused && styles.inputFocused]}
+              />
+
+              <Text style={styles.label}>Contraseña</Text>
+              <View
+                style={[
+                  styles.passwordContainer,
+                  passFocused && styles.passwordContainerFocused,
+                ]}
+              >
+                <TextInput
+                  placeholder="Mínimo 8 caracteres, 1 número, 1 mayúscula"
+                  placeholderTextColor="#94A3B8"
+                  secureTextEntry={!showPass}
+                  value={pass}
+                  onChangeText={setPass}
+                  onFocus={() => setPassFocused(true)}
+                  onBlur={() => setPassFocused(false)}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  style={styles.passwordInput}
+                />
+                <Pressable onPress={() => setShowPass(!showPass)}>
+                  <Ionicons
+                    name={showPass ? "eye" : "eye-off"}
+                    color="#38BDF8"
+                    size={22}
+                  />
+                </Pressable>
+              </View>
+
+              <Text style={styles.label}>Confirmar contraseña</Text>
+              <View
+                style={[
+                  styles.passwordContainer,
+                  cPassFocused && styles.passwordContainerFocused,
+                ]}
+              >
+                <TextInput
+                  placeholder="Repite tu contraseña"
+                  placeholderTextColor="#94A3B8"
+                  secureTextEntry={!showCPass}
+                  value={cPass}
+                  onChangeText={setCPass}
+                  onFocus={() => setCPassFocused(true)}
+                  onBlur={() => setCPassFocused(false)}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  style={styles.passwordInput}
+                />
+                <Pressable onPress={() => setShowCPass(!showCPass)}>
+                  <Ionicons
+                    name={showCPass ? "eye" : "eye-off"}
+                    color="#38BDF8"
+                    size={22}
+                  />
+                </Pressable>
+              </View>
+
+              <Pressable
+                android_ripple={{ color: "#1E40AF" }}
+                disabled={cargando}
+                onPress={procesarRegistro}
+                style={({ pressed }) => [
+                  {
+                    transform: [{ scale: pressed ? 0.95 : 1 }],
+                    opacity: cargando ? 0.7 : 1,
+                  },
+                ]}
+              >
+                <View style={styles.buttonWrapper}>
+                  {cargando ? (
+                    <ActivityIndicator color="#38BDF8" />
+                  ) : (
+                    <Text style={styles.buttonText}>CREAR CUENTA</Text>
+                  )}
+                </View>
+              </Pressable>
+
+              <Pressable onPress={() => router.replace("/login2")}>
+                <Text style={styles.linkRegistro}>
+                  ¿Ya tienes cuenta?{" "}
+                  <Text style={styles.linkRegistroFuerte}>Inicia sesión</Text>
+                </Text>
+              </Pressable>
+            </BlurView>
+          </Animated.View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 }
@@ -202,9 +399,13 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#0F172A",
+  },
+  scrollContent: {
+    flexGrow: 1,
     justifyContent: "center",
     alignItems: "center",
     padding: 25,
+    paddingVertical: 50,
   },
   card: {
     width: "100%",
@@ -230,10 +431,10 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: "VT323",
     color: "#F8FAFC",
-    fontSize: 34,
+    fontSize: 30,
     fontWeight: "bold",
     textAlign: "center",
-    letterSpacing: 5,
+    letterSpacing: 4,
     textShadowColor: "#38BDF8",
     textShadowOffset: { width: 2, height: 2 },
     textShadowRadius: 0,
@@ -266,7 +467,7 @@ const styles = StyleSheet.create({
   },
   label: {
     color: "#38BDF8",
-    fontSize: 18,
+    fontSize: 17,
     marginBottom: 6,
     letterSpacing: 1,
     fontFamily: "VT323",
@@ -277,7 +478,7 @@ const styles = StyleSheet.create({
     backgroundColor: "transparent",
     paddingHorizontal: 16,
     color: "#F8FAFC",
-    marginBottom: 20,
+    marginBottom: 18,
     fontSize: 18,
     fontFamily: "VT323",
     borderWidth: 2,
@@ -298,7 +499,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 25,
+    marginBottom: 18,
     borderWidth: 2,
     borderColor: "#38BDF8",
   },
@@ -325,6 +526,7 @@ const styles = StyleSheet.create({
     backgroundColor: "transparent",
     position: "relative",
     overflow: "hidden",
+    marginTop: 6,
   },
   buttonText: {
     color: "#38BDF8",

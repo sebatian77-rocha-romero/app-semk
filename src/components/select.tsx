@@ -4,9 +4,16 @@
 //  Toca la caja -> se abre un modal con la lista de opciones.
 // ─────────────────────────────────────────────
 
-import React, { useState } from "react";
-import { View, Text, Pressable, Modal, FlatList, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useState } from "react";
+import {
+  FlatList,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 export interface SelectOption {
   label: string;
@@ -20,6 +27,7 @@ interface SelectFieldProps {
   options: SelectOption[];
   onChange: (value: string) => void;
   loading?: boolean;
+  disabled?: boolean;
 }
 
 export default function SelectField({
@@ -29,6 +37,7 @@ export default function SelectField({
   options,
   onChange,
   loading,
+  disabled,
 }: SelectFieldProps) {
   const [open, setOpen] = useState(false);
   const selected = options.find((o) => o.value === value);
@@ -36,14 +45,19 @@ export default function SelectField({
   return (
     <View style={styles.campo}>
       <Text style={styles.label}>{label}</Text>
-      <Pressable style={styles.selectBox} onPress={() => setOpen(true)}>
+      <Pressable
+        style={[styles.selectBox, disabled && styles.selectBoxDisabled]}
+        onPress={() => !disabled && setOpen(true)}
+      >
         <Text
           style={[styles.selectText, !selected && styles.placeholderText]}
           numberOfLines={1}
         >
           {loading ? "cargando..." : selected ? selected.label : placeholder}
         </Text>
-        <Ionicons name="chevron-down" size={18} color="#38BDF8" />
+        {!disabled && (
+          <Ionicons name="chevron-down" size={18} color="#38BDF8" />
+        )}
       </Pressable>
 
       <Modal
@@ -105,6 +119,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  selectBoxDisabled: {
+    borderColor: "#475569",
+    opacity: 0.6,
   },
   selectText: {
     fontFamily: "VT323",

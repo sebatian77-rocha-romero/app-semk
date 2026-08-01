@@ -10,7 +10,10 @@ import {
   ActivityIndicator,
   Animated,
   Easing,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -18,7 +21,7 @@ import {
 } from "react-native";
 
 export default function Login() {
-  const { iniciarSesion } = useSession();
+  const { iniciarSesion, cargarResultadosDeSesion } = useSession();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -37,6 +40,22 @@ export default function Login() {
 
     setCargando(true);
     const res = await iniciarSesion(email.trim(), password);
+
+    // Si ya tiene una sesión de test guardada, cargamos sus resultados
+    // y lo mandamos directo a verlos (sin repetir Stroop/SART/N-Back).
+    if (res.ok && res.ultima_sesion_id) {
+      const resultados = await cargarResultadosDeSesion(res.ultima_sesion_id);
+      setCargando(false);
+      if (resultados.ok) {
+        router.replace("/resultados");
+        return;
+      }
+      // Si por algo falla la carga, no bloqueamos el login: lo mandamos
+      // al flujo normal para que pueda hacer los tests de nuevo.
+      router.replace("/instrucciones");
+      return;
+    }
+
     setCargando(false);
 
     if (!res.ok) {
@@ -87,113 +106,135 @@ export default function Login() {
       <AnimatedBackground />
       <Particles />
 
-      <Animated.View
-        style={{
-          opacity: fade,
-          transform: [{ translateY: translate }],
-        }}
+      <KeyboardAvoidingView
+        style={{ flex: 1, width: "100%" }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <BlurView intensity={35} tint="dark" style={styles.card}>
-          <Pressable style={styles.backButton} onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={24} color="#38BDF8" />
-          </Pressable>
-
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
           <Animated.View
-            style={[
-              styles.shine,
-              {
-                transform: [{ translateX: shine }, { rotate: "25deg" }],
-              },
-            ]}
+            style={{
+              opacity: fade,
+              transform: [{ translateY: translate }],
+            }}
           >
-            <LinearGradient
-              colors={["transparent", "rgba(255,255,255,.15)", "transparent"]}
-              style={{ flex: 1 }}
-            />
-          </Animated.View>
+            <BlurView intensity={35} tint="dark" style={styles.card}>
+              <Pressable
+                style={styles.backButton}
+                onPress={() => router.back()}
+              >
+                <Ionicons name="arrow-back" size={24} color="#38BDF8" />
+              </Pressable>
 
-          {/* Título con efecto glitch similar al CSS */}
-          <View style={styles.titleContainer}>
-            <Text style={[styles.title, styles.titleGlitch1]}>
-              INICIAR SESIÓN
-            </Text>
-            <Text style={[styles.title, styles.titleGlitch2]}>
-              INICIAR SESIÓN
-            </Text>
-            <Text style={styles.title}>INICIAR SESIÓN</Text>
-          </View>
+              <Animated.View
+                style={[
+                  styles.shine,
+                  {
+                    transform: [{ translateX: shine }, { rotate: "25deg" }],
+                  },
+                ]}
+              >
+                <LinearGradient
+                  colors={[
+                    "transparent",
+                    "rgba(255,255,255,.15)",
+                    "transparent",
+                  ]}
+                  style={{ flex: 1 }}
+                />
+              </Animated.View>
 
-          <Text style={styles.subtitle}>
-            Ingrese sus credenciales para continuar
-          </Text>
+              {/* Título con efecto glitch similar al CSS */}
+              <View style={styles.titleContainer}>
+                <Text style={[styles.title, styles.titleGlitch1]}>
+                  INICIAR SESIÓN
+                </Text>
+                <Text style={[styles.title, styles.titleGlitch2]}>
+                  INICIAR SESIÓN
+                </Text>
+                <Text style={styles.title}>INICIAR SESIÓN</Text>
+              </View>
 
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+              <Text style={styles.subtitle}>
+                Ingrese sus credenciales para continuar
+              </Text>
 
-          <Text style={styles.label}>Correo electrónico</Text>
-          <TextInput
-            placeholder="tucorreo@ejemplo.com"
-            placeholderTextColor="#94A3B8"
-            value={email}
-            onChangeText={setEmail}
-            onFocus={() => setEmailFocused(true)}
-            onBlur={() => setEmailFocused(false)}
-            style={[styles.input, emailFocused && styles.inputFocused]}
-          />
+              {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-          <Text style={styles.label}>Contraseña</Text>
-          <View
-            style={[
-              styles.passwordContainer,
-              passwordFocused && styles.passwordContainerFocused,
-            ]}
-          >
-            <TextInput
-              placeholder="Tu contraseña"
-              placeholderTextColor="#94A3B8"
-              secureTextEntry={!showPassword}
-              value={password}
-              onChangeText={setPassword}
-              onFocus={() => setPasswordFocused(true)}
-              onBlur={() => setPasswordFocused(false)}
-              style={styles.passwordInput}
-            />
-            <Pressable onPress={() => setShowPassword(!showPassword)}>
-              <Ionicons
-                name={showPassword ? "eye" : "eye-off"}
-                color="#38BDF8"
-                size={22}
+              <Text style={styles.label}>Correo electrónico</Text>
+              <TextInput
+                placeholder="tucorreo@ejemplo.com"
+                placeholderTextColor="#94A3B8"
+                value={email}
+                onChangeText={setEmail}
+                onFocus={() => setEmailFocused(true)}
+                onBlur={() => setEmailFocused(false)}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+                style={[styles.input, emailFocused && styles.inputFocused]}
               />
-            </Pressable>
-          </View>
 
-          <Pressable
-            android_ripple={{ color: "#1E40AF" }}
-            disabled={cargando}
-            onPress={procesarLogin}
-            style={({ pressed }) => [
-              {
-                transform: [{ scale: pressed ? 0.95 : 1 }],
-                opacity: cargando ? 0.7 : 1,
-              },
-            ]}
-          >
-            <View style={styles.buttonWrapper}>
-              {cargando ? (
-                <ActivityIndicator color="#38BDF8" />
-              ) : (
-                <Text style={styles.buttonText}>INICIAR SESIÓN</Text>
-              )}
-            </View>
-          </Pressable>
+              <Text style={styles.label}>Contraseña</Text>
+              <View
+                style={[
+                  styles.passwordContainer,
+                  passwordFocused && styles.passwordContainerFocused,
+                ]}
+              >
+                <TextInput
+                  placeholder="Tu contraseña"
+                  placeholderTextColor="#94A3B8"
+                  secureTextEntry={!showPassword}
+                  value={password}
+                  onChangeText={setPassword}
+                  onFocus={() => setPasswordFocused(true)}
+                  onBlur={() => setPasswordFocused(false)}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  style={styles.passwordInput}
+                />
+                <Pressable onPress={() => setShowPassword(!showPassword)}>
+                  <Ionicons
+                    name={showPassword ? "eye" : "eye-off"}
+                    color="#38BDF8"
+                    size={22}
+                  />
+                </Pressable>
+              </View>
 
-          <Pressable onPress={() => router.push("/registro")}>
-            <Text style={styles.linkRegistro}>
-              ¿No tienes cuenta?{" "}
-              <Text style={styles.linkRegistroFuerte}>Regístrate</Text>
-            </Text>
-          </Pressable>
-        </BlurView>
-      </Animated.View>
+              <Pressable
+                android_ripple={{ color: "#1E40AF" }}
+                disabled={cargando}
+                onPress={procesarLogin}
+                style={({ pressed }) => [
+                  {
+                    transform: [{ scale: pressed ? 0.95 : 1 }],
+                    opacity: cargando ? 0.7 : 1,
+                  },
+                ]}
+              >
+                <View style={styles.buttonWrapper}>
+                  {cargando ? (
+                    <ActivityIndicator color="#38BDF8" />
+                  ) : (
+                    <Text style={styles.buttonText}>INICIAR SESIÓN</Text>
+                  )}
+                </View>
+              </Pressable>
+
+              <Pressable onPress={() => router.push("/registro")}>
+                <Text style={styles.linkRegistro}>
+                  ¿No tienes cuenta?{" "}
+                  <Text style={styles.linkRegistroFuerte}>Regístrate</Text>
+                </Text>
+              </Pressable>
+            </BlurView>
+          </Animated.View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 }
@@ -202,6 +243,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#0F172A",
+  },
+  scrollContent: {
+    flexGrow: 1,
     justifyContent: "center",
     alignItems: "center",
     padding: 25,

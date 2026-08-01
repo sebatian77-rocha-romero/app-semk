@@ -114,6 +114,8 @@ export interface CuentaData {
   nombre?: string;
   p_apellido?: string;
   s_apellido?: string;
+  fecha_nac?: string; // YYYY-MM-DD, para prellenar el Formulario
+  id_genero?: number;
   ultima_sesion_id?: number | null;
 }
 
@@ -178,6 +180,11 @@ interface SessionContextValue extends SessionState {
     payload: Record<string, any>,
   ) => Promise<{ ok: boolean; message?: string }>;
   cerrarSesion: () => Promise<void>;
+  // Trae los resultados de una sesión de test ya guardada (para que un
+  // usuario logueado los vea directo, sin repetir los tests).
+  cargarResultadosDeSesion: (
+    idSesion: number,
+  ) => Promise<{ ok: boolean; message?: string }>;
 }
 
 const SessionContext = createContext<SessionContextValue | undefined>(
@@ -283,9 +290,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         sart: data.sart,
         nback: data.nback,
         comportamiento: data.comportamiento,
+        // Si hay una cuenta logueada, reutiliza su fila de `usuarios` en
+        // vez de crear una nueva (auth.routes.js / sesion.routes.js ya
+        // manejan esto vía id_usuario_existente).
+        ...(cuenta?.logueado && cuenta.usuario_id
+          ? { id_usuario_existente: cuenta.usuario_id }
+          : {}),
       };
     },
-    [usuario, academico, dispositivo, stroop, sart, nback, comportamiento],
+    [
+      usuario,
+      academico,
+      dispositivo,
+      stroop,
+      sart,
+      nback,
+      comportamiento,
+      cuenta,
+    ],
   );
 
   const enviarSesion = useCallback(
@@ -330,33 +352,34 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const iniciarSesion = useCallback(async (email: string, pass: string) => {
-    try {
-      const res = await fetch(API_ENDPOINTS.authLogin, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, pass }),
-      });
-      const data = await res.json();
-      if (!data.ok)
-        return {
-          ok: false,
-          message: data.message || "Correo o contraseña incorrectos.",
-        };
+  const iniciarSesion = useCallback(
+    async (email: string, pass: string) => {
+      try {
+        const res = await fetch(API_ENDPOINTS.authLogin, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, pass }),
+        });
+        const data = await res.json();
+        if (!data.ok)
+          return {
+            ok: false,
+            message: data.message || "Correo o contraseña incorrectos.",
+          };
 
-      setCuentaState({
-        logueado: true,
-        usuario_id: data.usuario_id,
-        email: data.email,
-        ultima_sesion_id: data.ultima_sesion_id,
-      });
-      return { ok: true, ultima_sesion_id: data.ultima_sesion_id };
-    } catch (err: any) {
-      console.error("[SEMK] Error al iniciar sesión:", err);
-      return { ok: false, message: "Error de conexión. Intenta de nuevo." };
-    }
-  }, []);
+        // /login solo regresa usuario_id/email/ultima_sesion_id. Para tener
+        // nombre, apellidos, fecha_nac e id_genero (y así prellenar el
+        // Formulario sin volver a preguntar), pedimos el perfil completo.
+        await checarSesion();
+        return { ok: true, ultima_sesion_id: data.ultima_sesion_id };
+      } catch (err: any) {
+        console.error("[SEMK] Error al iniciar sesión:", err);
+        return { ok: false, message: "Error de conexión. Intenta de nuevo." };
+      }
+    },
+    [checarSesion],
+  );
 
   const registrarCuenta = useCallback(async (payload: Record<string, any>) => {
     try {
@@ -377,6 +400,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         logueado: true,
         usuario_id: data.usuario_id,
         email: data.email,
+        nombre: payload.nombre,
+        p_apellido: payload.p_apellido,
+        s_apellido: payload.s_apellido,
+        fecha_nac: payload.fecha_nac,
+        id_genero: payload.id_genero,
         ultima_sesion_id: null,
       });
       return { ok: true };
@@ -396,6 +424,46 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       console.warn("[SEMK] Error al cerrar sesión:", err);
     }
     setCuentaState({ logueado: false });
+  }, []);
+
+  // Trae una sesión de test ya guardada (GET /api/sesion/:id) y llena la
+  // mochila con ella, para que un usuario logueado vea sus resultados
+  // directamente en /resultados sin tener que repetir los 3 tests.
+  const cargarResultadosDeSesion = useCallback(async (idSesion: number) => {
+    try {
+      const res = await fetch(API_ENDPOINTS.sesionPorId(idSesion));
+      const json = await res.json();
+      if (!json.ok || !json.data) {
+        return {
+          ok: false,
+          message: json.message || "No se pudo cargar tu última sesión.",
+        };
+      }
+
+      const { usuario: u, stroop: s, sart: sa, nback: nb } = json.data;
+
+      if (u) {
+        setUsuarioState({
+          nombre: u.nombre || "",
+          p_apellido: u.p_apellido || "",
+          s_apellido: u.s_apellido || "",
+          fecha_nac: u.fecha_nac || "",
+          id_genero: u.id_genero ?? null,
+          genero: "",
+        });
+      }
+      if (s) setStroopState({ ...s, detalle: s.detalle || [] });
+      if (sa) setSartState(sa);
+      if (nb) setNbackState(nb);
+
+      return { ok: true };
+    } catch (err: any) {
+      console.error("[SEMK] Error al cargar resultados de sesión:", err);
+      return {
+        ok: false,
+        message: "Error de conexión al cargar tus resultados.",
+      };
+    }
   }, []);
 
   const reset = useCallback(() => {
@@ -434,6 +502,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         iniciarSesion,
         registrarCuenta,
         cerrarSesion,
+        cargarResultadosDeSesion,
       }}
     >
       {children}

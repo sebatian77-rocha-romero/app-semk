@@ -72,8 +72,17 @@ function fechaDisplayToISO(fechaDisplay: string): string {
   return `${anio}-${mes}-${dia}`;
 }
 
+// Convierte AAAA-MM-DD (lo que manda el backend, ej. en cuenta.fecha_nac)
+// a DD/MM/AAAA (lo que se ve en el input).
+function fechaISOToDisplay(fechaISO: string): string {
+  const [anio, mes, dia] = (fechaISO || "").split("-");
+  if (!dia || !mes || !anio) return "";
+  return `${dia}/${mes}/${anio}`;
+}
+
 export default function Formulario() {
-  const { setUsuario, setAcademico, setDispositivo } = useSession();
+  const { setUsuario, setAcademico, setDispositivo, cuenta } = useSession();
+  const yaTieneCuenta = !!cuenta?.logueado;
 
   // Catálogos cargados desde la API
   const [generos, setGeneros] = useState<SelectOption[]>([]);
@@ -96,6 +105,18 @@ export default function Formulario() {
     cargarGeneros();
     cargarCarreras();
   }, []);
+
+  // Si ya hay una cuenta logueada, no le volvemos a preguntar nombre,
+  // fecha de nacimiento ni género: se llenan solos con lo que ya
+  // guardó al registrarse.
+  useEffect(() => {
+    if (!yaTieneCuenta) return;
+    if (cuenta?.nombre) setNombre(cuenta.nombre);
+    if (cuenta?.p_apellido) setPApellido(cuenta.p_apellido);
+    if (cuenta?.s_apellido) setSApellido(cuenta.s_apellido);
+    if (cuenta?.fecha_nac) setFechaNac(fechaISOToDisplay(cuenta.fecha_nac));
+    if (cuenta?.id_genero) setGenero(String(cuenta.id_genero));
+  }, [yaTieneCuenta, cuenta]);
 
   async function cargarGeneros() {
     try {
@@ -221,37 +242,48 @@ export default function Formulario() {
 
         <View style={styles.linea} />
 
+        {yaTieneCuenta && (
+          <View style={styles.cuentaNota}>
+            <Text style={styles.cuentaNotaText}>
+              Ya tenemos estos datos de tu cuenta ✓
+            </Text>
+          </View>
+        )}
+
         {/* ── Nombres ── */}
         <View style={styles.campo}>
           <Text style={styles.label}>Primer apellido:</Text>
           <TextInput
-            style={styles.input}
+            style={[styles.input, yaTieneCuenta && styles.inputDisabled]}
             value={pApellido}
             onChangeText={setPApellido}
             placeholder="Apellido"
             placeholderTextColor="#64748B"
+            editable={!yaTieneCuenta}
           />
         </View>
 
         <View style={styles.campo}>
           <Text style={styles.label}>Segundo apellido:</Text>
           <TextInput
-            style={styles.input}
+            style={[styles.input, yaTieneCuenta && styles.inputDisabled]}
             value={sApellido}
             onChangeText={setSApellido}
             placeholder="Apellido"
             placeholderTextColor="#64748B"
+            editable={!yaTieneCuenta}
           />
         </View>
 
         <View style={styles.campo}>
           <Text style={styles.label}>Nombre:</Text>
           <TextInput
-            style={styles.input}
+            style={[styles.input, yaTieneCuenta && styles.inputDisabled]}
             value={nombre}
             onChangeText={setNombre}
             placeholder="Nombre"
             placeholderTextColor="#64748B"
+            editable={!yaTieneCuenta}
           />
         </View>
 
@@ -262,19 +294,21 @@ export default function Formulario() {
           onChange={setGenero}
           options={generos}
           loading={cargandoGeneros}
+          disabled={yaTieneCuenta}
         />
 
         {/* ── Fecha de nacimiento ── */}
         <View style={styles.campo}>
           <Text style={styles.label}>Fecha de nacimiento</Text>
           <TextInput
-            style={styles.input}
+            style={[styles.input, yaTieneCuenta && styles.inputDisabled]}
             value={fechaNac}
             onChangeText={(texto) => setFechaNac(formatearFechaInput(texto))}
             placeholder="DD/MM/AAAA"
             placeholderTextColor="#64748B"
             keyboardType="number-pad"
             maxLength={10}
+            editable={!yaTieneCuenta}
           />
         </View>
 
@@ -392,6 +426,27 @@ const styles = StyleSheet.create({
     fontSize: 16,
     paddingVertical: 10,
     paddingHorizontal: 14,
+  },
+  inputDisabled: {
+    borderColor: "#475569",
+    color: "#94A3B8",
+    opacity: 0.7,
+  },
+  cuentaNota: {
+    borderWidth: 1,
+    borderColor: "#00E676",
+    borderRadius: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    marginBottom: 18,
+    backgroundColor: "rgba(0,230,118,0.08)",
+  },
+  cuentaNotaText: {
+    fontFamily: "VT323",
+    color: "#00E676",
+    fontSize: 15,
+    letterSpacing: 1,
+    textAlign: "center",
   },
   continuarButton: {
     borderWidth: 3,
