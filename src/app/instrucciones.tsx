@@ -1,9 +1,16 @@
-import React from "react";
-import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
-import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
+import { router } from "expo-router";
+import { useRef, useState } from "react";
+import {
+  Animated,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import BubblesBackground from "../components/fondo_instrucciones";
 
 interface BloqueInstruccionProps {
@@ -13,19 +20,70 @@ interface BloqueInstruccionProps {
   color: string;
 }
 
-function BloqueInstruccion({ titulo, texto, duracion, color }: BloqueInstruccionProps) {
+function BloqueInstruccion({
+  titulo,
+  texto,
+  duracion,
+  color,
+}: BloqueInstruccionProps) {
   return (
     <View style={[styles.bloque, { borderColor: color }]}>
       <Text style={[styles.bloqueTitulo, { color }]}>{titulo}</Text>
       <Text style={styles.bloqueTexto}>{texto}</Text>
       {duracion ? (
-        <Text style={[styles.bloqueDuracion, { color }]}>⏱ Duración: {duracion}</Text>
+        <Text style={[styles.bloqueDuracion, { color }]}>
+          ⏱ Duración: {duracion}
+        </Text>
       ) : null}
     </View>
   );
 }
 
 export default function Instrucciones() {
+  // Bloquea el botón de continuar hasta que el participante selle la
+  // casilla de consentimiento (calca instrucciones.js de la web).
+  const [aceptaConsentimiento, setAceptaConsentimiento] = useState(false);
+  const shakeAnim = useRef(new Animated.Value(0)).current;
+
+  function dispararShake() {
+    shakeAnim.setValue(0);
+    Animated.sequence([
+      Animated.timing(shakeAnim, {
+        toValue: 1,
+        duration: 60,
+        useNativeDriver: true,
+      }),
+      Animated.timing(shakeAnim, {
+        toValue: -1,
+        duration: 60,
+        useNativeDriver: true,
+      }),
+      Animated.timing(shakeAnim, {
+        toValue: 1,
+        duration: 60,
+        useNativeDriver: true,
+      }),
+      Animated.timing(shakeAnim, {
+        toValue: -1,
+        duration: 60,
+        useNativeDriver: true,
+      }),
+      Animated.timing(shakeAnim, {
+        toValue: 0,
+        duration: 60,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }
+
+  function procesarContinuar() {
+    if (!aceptaConsentimiento) {
+      dispararShake();
+      return;
+    }
+    router.push("/login");
+  }
+
   return (
     <View style={styles.container}>
       <BubblesBackground />
@@ -39,10 +97,17 @@ export default function Instrucciones() {
         </Pressable>
 
         <View style={styles.tituloWrap}>
-          <Text style={[styles.tituloSombra, { color: "#38BDF8", top: -2, left: -2 }]}>
+          <Text
+            style={[
+              styles.tituloSombra,
+              { color: "#38BDF8", top: -2, left: -2 },
+            ]}
+          >
             INSTRUCCIONES
           </Text>
-          <Text style={[styles.tituloSombra, { color: "#F43F5E", top: 2, left: 2 }]}>
+          <Text
+            style={[styles.tituloSombra, { color: "#F43F5E", top: 2, left: 2 }]}
+          >
             INSTRUCCIONES
           </Text>
           <Text style={styles.titulo}>INSTRUCCIONES</Text>
@@ -50,8 +115,8 @@ export default function Instrucciones() {
 
         <BlurView intensity={35} tint="dark" style={styles.card}>
           <Text style={styles.intro}>
-            Antes de comenzar, completa este breve formulario y luego realizarás 3 pruebas de atención. Duración total: máx. 10 minutos.
-
+            Antes de comenzar, completa este breve formulario y luego realizarás
+            3 pruebas de atención. Duración total: máx. 10 minutos.
           </Text>
         </BlurView>
 
@@ -77,14 +142,64 @@ export default function Instrucciones() {
           color="#7B2FFF"
           titulo="TEST N-BACK"
           texto={
-            'Verás una secuencia de letras, una por una. Presiona COINCIDEN si la letra actual es igual a la que apareció 2 posiciones antes. Ejemplo: A → B → A → presiona COINCIDEN (la 3ª letra coincide con la 1ª). Habrá una práctica corta antes de empezar la prueba real.'
+            "Verás una secuencia de letras, una por una. Presiona COINCIDEN si la letra actual es igual a la que apareció 2 posiciones antes. Ejemplo: A → B → A → presiona COINCIDEN (la 3ª letra coincide con la 1ª). Habrá una práctica corta antes de empezar la prueba real."
           }
           duracion="2:30 min"
         />
 
+        <Animated.View
+          style={[
+            styles.consentimiento,
+            !aceptaConsentimiento && styles.consentimientoPendiente,
+            {
+              transform: [
+                {
+                  translateX: shakeAnim.interpolate({
+                    inputRange: [-1, 1],
+                    outputRange: [-8, 8],
+                  }),
+                },
+              ],
+            },
+          ]}
+        >
+          <Text style={styles.consentimientoAviso}>
+            <Text style={styles.consentimientoAvisoFuerte}>
+              Aviso de privacidad:{" "}
+            </Text>
+            tus respuestas y resultados se recolectan únicamente con fines de
+            investigación académica de la Universidad Tecnológica de Durango
+            (UTD). No se comparten con terceros ni se usan con fines
+            comerciales. Tu participación es voluntaria y puedes detenerla en
+            cualquier momento.
+          </Text>
+
+          <Pressable
+            style={styles.consentimientoCheck}
+            onPress={() => setAceptaConsentimiento((v) => !v)}
+          >
+            <View
+              style={[
+                styles.checkbox,
+                aceptaConsentimiento && styles.checkboxActivo,
+              ]}
+            >
+              {aceptaConsentimiento && (
+                <Ionicons name="checkmark" size={16} color="#0F172A" />
+              )}
+            </View>
+            <Text style={styles.consentimientoCheckText}>
+              He leído el aviso y acepto participar de forma voluntaria.
+            </Text>
+          </Pressable>
+        </Animated.View>
+
         <Pressable
-          style={({ pressed }) => [{ transform: [{ scale: pressed ? 0.97 : 1 }] }]}
-          onPress={() => router.push("/login")}
+          style={({ pressed }) => [
+            { transform: [{ scale: pressed ? 0.97 : 1 }] },
+            !aceptaConsentimiento && styles.continuarDeshabilitado,
+          ]}
+          onPress={procesarContinuar}
         >
           <LinearGradient
             colors={["#2563EB", "#3B82F6", "#38BDF8"]}
@@ -197,5 +312,55 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     fontSize: 17,
     letterSpacing: 2,
+  },
+  continuarDeshabilitado: {
+    opacity: 0.5,
+  },
+  consentimiento: {
+    width: "100%",
+    maxWidth: 420,
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: "rgba(0,230,118,0.5)",
+    backgroundColor: "rgba(15,23,42,0.6)",
+    marginBottom: 16,
+  },
+  consentimientoPendiente: {
+    borderColor: "rgba(244,63,94,0.5)",
+  },
+  consentimientoAviso: {
+    color: "#CBD5E1",
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 12,
+  },
+  consentimientoAvisoFuerte: {
+    color: "#F8FAFC",
+    fontWeight: "bold",
+  },
+  consentimientoCheck: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: "#38BDF8",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  checkboxActivo: {
+    backgroundColor: "#00E676",
+    borderColor: "#00E676",
+  },
+  consentimientoCheckText: {
+    flex: 1,
+    color: "#E2E8F0",
+    fontSize: 13,
+    lineHeight: 18,
   },
 });

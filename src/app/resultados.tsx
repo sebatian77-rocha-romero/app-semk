@@ -7,7 +7,8 @@
 
 import { API_ENDPOINTS } from "@/constants/api";
 import { useSession } from "@/context/session";
-import React, { useMemo, useState } from "react";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import React, { useMemo, useRef, useState } from "react";
 import {
   Animated,
   Pressable,
@@ -17,6 +18,33 @@ import {
   View,
 } from "react-native";
 import BtnVolver from "./../components/Btnvolver";
+
+// ── Ícono según la dimensión más afectada (equivalente a iconoDimension() en resultados.js) ──
+function iconoDimension(
+  dim: string | null,
+): keyof typeof MaterialCommunityIcons.glyphMap {
+  if (!dim) return "hexagon-outline";
+  if (dim.includes("Stroop")) return "target";
+  if (dim.includes("SART")) return "timer-outline";
+  if (dim.includes("N-Back")) return "brain";
+  return "hexagon-outline";
+}
+
+// ── Parsear la respuesta de la IA (tolerante a fences ```json), igual que en resultados.js ──
+interface RetroEstructurada {
+  resumen?: string;
+  explicacion_dimension?: string;
+  recomendaciones?: { titulo: string; texto: string }[];
+}
+
+function parsearRespuestaIA(texto: string): RetroEstructurada {
+  let limpio = texto.trim();
+  limpio = limpio
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/, "")
+    .replace(/```\s*$/, "");
+  return JSON.parse(limpio);
+}
 
 const COLORS = {
   cyan: "#38BDF8",
@@ -149,12 +177,15 @@ function BarraComparativa({
 export default function Resultados() {
   const { usuario, academico, dispositivo, stroop, sart, nback } = useSession();
 
-  const [iaTexto, setIaTexto] = useState(
-    "Pulsa el botón para recibir tu retroalimentación.",
+  // ── Retroalimentación IA: ahora estructurada (resumen + dimensión + recos) ──
+  type IaEstado = "idle" | "cargando" | "generada" | "error";
+  const [iaEstado, setIaEstado] = useState<IaEstado>("idle");
+  const [iaResumen, setIaResumen] = useState("");
+  const [iaDimExpl, setIaDimExpl] = useState("");
+  const [iaRecos, setIaRecos] = useState<{ titulo: string; texto: string }[]>(
+    [],
   );
-  const [iaCargando, setIaCargando] = useState(false);
-  const [iaGenerada, setIaGenerada] = useState(false);
-  const [iaError, setIaError] = useState(false);
+  const iaFade = useRef(new Animated.Value(0)).current;
 
   // ── Nombre y chips ──
   const nombreCompleto =
@@ -239,8 +270,12 @@ export default function Resultados() {
         : `Memoria de trabajo baja (${nback.pct_aciertos}%). El 2-back resultó exigente, lo cual se asocia con alta exposición a contenido de formato corto.`
     : "—";
 
-  const interpPeor = useMemo(() => {
-    if (!stroop || !sart || !nback) return "—";
+  // Nombre de la dimensión con mayor oportunidad de mejora (igual que
+  // la variable global dimension_mas_afectada de resultados.js), se
+  // reutiliza tanto en la tarjeta de interpretación como en el prompt
+  // y la caja destacada de la retroalimentación IA.
+  const dimensionMasAfectada = useMemo(() => {
+    if (!stroop || !sart || !nback) return null;
     const mapa: [string, number][] = [
       [
         "Atención selectiva (Stroop)",
@@ -264,8 +299,12 @@ export default function Resultados() {
       ],
     ];
     const peor = [...mapa].sort((a, b) => a[1] - b[1])[0];
-    return `${peor[0]} — presenta mayor oportunidad de mejora según los resultados obtenidos.`;
+    return peor[0];
   }, [stroop, sart, nback]);
+
+  const interpPeor = dimensionMasAfectada
+    ? `${dimensionMasAfectada} — presenta mayor oportunidad de mejora según los resultados obtenidos.`
+    : "—";
 
   // ── Barras comparativas ──
   const maxRT = Math.max(
@@ -275,11 +314,17 @@ export default function Resultados() {
     700,
   );
 
-  // ── Retroalimentación IA ──
+  // ── Retroalimentación IA (calca 1:1 generarRetro() de resultados.js) ──
+  // Ahora se le pide a la IA un JSON estructurado {resumen,
+  // explicacion_dimension, recomendaciones[]} en vez de texto libre,
+  // para poder renderizar la caja de dimensión + tarjetas de
+  // recomendación igual que en la web.
   async function generarRetro() {
-    setIaCargando(true);
-    setIaError(false);
-    setIaTexto("Procesando tu perfil cognitivo…");
+    setIaEstado("cargando");
+    setIaResumen("");
+    setIaDimExpl("");
+    setIaRecos([]);
+    iaFade.setValue(0);
 
     const prompt = `Eres un psicólogo educativo de la Universidad Tecnológica de Durango. Un estudiante acaba de completar una evaluación cognitiva. Sus resultados son:
 
@@ -288,7 +333,19 @@ Test SART (atención sostenida): ${sart?.errores_comision ?? 0} comisiones, ${sa
 Test N-Back 2-back (memoria de trabajo): ${nback?.pct_aciertos ?? "—"}% de aciertos (umbral esperado 75%).
 Perfil: ${dispositivo?.horas_celular ?? "—"} horas de celular al día. App principal: ${appTop ?? "—"}.
 
-Escribe una retroalimentación en español de exactamente 3 párrafos cortos. Párrafo 1: qué dicen los resultados en lenguaje simple, sin números técnicos. Párrafo 2: cuál dimensión está más afectada y por qué importa para el rendimiento académico diario. Párrafo 3: exactamente 2 recomendaciones concretas y prácticas que pueda aplicar esta semana. Tono: empático, directo, motivador. Habla de tú. Sin diagnóstico clínico. Sin tecnicismos.`;
+La dimensión con mayor oportunidad de mejora, ya calculada a partir de los datos, es: "${dimensionMasAfectada || "no determinada"}". Da esa dimensión por correcta, no la vuelvas a evaluar tú.
+
+Responde ÚNICAMENTE con un objeto JSON válido, sin texto adicional antes ni después, sin markdown ni backticks, con exactamente esta estructura:
+{
+  "resumen": "1 párrafo corto (3-4 líneas), lenguaje simple, sin números técnicos, explicando en general qué dicen los resultados",
+  "explicacion_dimension": "1 párrafo corto (2-3 líneas) explicando por qué esa dimensión específica importa para el rendimiento académico diario",
+  "recomendaciones": [
+    {"titulo": "título de 3-5 palabras", "texto": "1-2 oraciones con una recomendación concreta y práctica"},
+    {"titulo": "título de 3-5 palabras", "texto": "1-2 oraciones con otra recomendación concreta y práctica, distinta de la primera"}
+  ]
+}
+
+Tono: empático, directo, motivador. Habla de tú. Sin diagnóstico clínico. Sin tecnicismos.`;
 
     try {
       const res = await fetch(API_ENDPOINTS.retroalimentacion, {
@@ -297,16 +354,43 @@ Escribe una retroalimentación en español de exactamente 3 párrafos cortos. P�
         body: JSON.stringify({ prompt }),
       });
       const data = await res.json();
-      setIaTexto(data.texto || "No se pudo generar la retroalimentación.");
-      setIaGenerada(true);
+      const texto: string = data.texto || "";
+
+      let estructurado: RetroEstructurada;
+      try {
+        estructurado = parsearRespuestaIA(texto);
+      } catch (parseErr) {
+        // Fallback: si la IA no devolvió JSON válido, mostramos el
+        // texto plano en el resumen (sin caja de dimensión ni recos).
+        console.warn(
+          "[SEMK] La IA no devolvió JSON válido, mostrando texto plano.",
+          parseErr,
+        );
+        setIaResumen(texto || "No se pudo generar la retroalimentación.");
+        setIaEstado("generada");
+        Animated.timing(iaFade, {
+          toValue: 1,
+          duration: 400,
+          useNativeDriver: true,
+        }).start();
+        return;
+      }
+
+      setIaResumen(estructurado.resumen || "");
+      setIaDimExpl(estructurado.explicacion_dimension || "");
+      setIaRecos(estructurado.recomendaciones || []);
+      setIaEstado("generada");
+      Animated.timing(iaFade, {
+        toValue: 1,
+        duration: 400,
+        useNativeDriver: true,
+      }).start();
     } catch (err) {
       console.error("[SEMK] Error IA:", err);
-      setIaTexto(
+      setIaResumen(
         "Error al conectar con la IA. Verifica tu conexión e intenta de nuevo.",
       );
-      setIaError(true);
-    } finally {
-      setIaCargando(false);
+      setIaEstado("error");
     }
   }
 
@@ -518,25 +602,66 @@ Escribe una retroalimentación en español de exactamente 3 párrafos cortos. P�
           </View>
 
           <Text
-            style={[
-              styles.iaBody,
-              !iaGenerada && !iaError && styles.iaBodyMuted,
-            ]}
+            style={[styles.iaBody, iaEstado === "idle" && styles.iaBodyMuted]}
           >
-            {iaTexto}
+            {iaEstado === "idle"
+              ? "Pulsa el botón para recibir tu retroalimentación."
+              : iaEstado === "cargando"
+                ? "Procesando tu perfil cognitivo…"
+                : iaResumen}
           </Text>
 
+          {/* ── Caja de dimensión más afectada (aparece cuando la IA responde con JSON estructurado) ── */}
+          {iaEstado === "generada" && iaDimExpl ? (
+            <Animated.View style={[styles.iaDimensionBox, { opacity: iaFade }]}>
+              <View style={styles.iaDimensionIcon}>
+                <MaterialCommunityIcons
+                  name={iconoDimension(dimensionMasAfectada)}
+                  size={20}
+                  color={COLORS.violet}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.iaDimensionLabel}>
+                  DIMENSIÓN CON MAYOR OPORTUNIDAD DE MEJORA
+                </Text>
+                <Text style={styles.iaDimensionNombre}>
+                  {dimensionMasAfectada}
+                </Text>
+                <Text style={styles.iaDimensionExpl}>{iaDimExpl}</Text>
+              </View>
+            </Animated.View>
+          ) : null}
+
+          {/* ── Tarjetas de recomendaciones ── */}
+          {iaEstado === "generada" && iaRecos.length > 0 ? (
+            <Animated.View style={[styles.iaRecoGrid, { opacity: iaFade }]}>
+              {iaRecos.map((r, idx) => (
+                <View key={idx} style={styles.iaRecoCard}>
+                  <View style={styles.iaRecoNum}>
+                    <Text style={styles.iaRecoNumText}>{idx + 1}</Text>
+                  </View>
+                  <Text style={styles.iaRecoTitulo}>{r.titulo}</Text>
+                  <Text style={styles.iaRecoTexto}>{r.texto}</Text>
+                </View>
+              ))}
+            </Animated.View>
+          ) : null}
+
           <Pressable
-            style={[styles.iaBtn, iaCargando && styles.iaBtnDisabled]}
+            style={[
+              styles.iaBtn,
+              iaEstado === "cargando" && styles.iaBtnDisabled,
+            ]}
             onPress={generarRetro}
-            disabled={iaCargando}
+            disabled={iaEstado === "cargando"}
           >
             <Text style={styles.iaBtnText}>
-              {iaCargando
+              {iaEstado === "cargando"
                 ? "[ ANALIZANDO... ]"
-                : iaGenerada
+                : iaEstado === "generada"
                   ? "[ REGENERAR ]"
-                  : iaError
+                  : iaEstado === "error"
                     ? "[ INTENTAR DE NUEVO ]"
                     : "[ GENERAR RETROALIMENTACIÓN ]"}
             </Text>
@@ -802,6 +927,85 @@ const styles = StyleSheet.create({
     color: COLORS.green,
     fontSize: 15,
     letterSpacing: 2,
+  },
+
+  iaDimensionBox: {
+    flexDirection: "row",
+    gap: 12,
+    borderWidth: 1,
+    borderColor: COLORS.violet,
+    borderRadius: 6,
+    backgroundColor: "rgba(123,47,255,0.08)",
+    padding: 14,
+    marginBottom: 16,
+  },
+  iaDimensionIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: COLORS.violet,
+    backgroundColor: "rgba(123,47,255,0.12)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  iaDimensionLabel: {
+    fontFamily: "VT323",
+    fontSize: 11,
+    color: COLORS.dim,
+    letterSpacing: 1.5,
+    marginBottom: 4,
+  },
+  iaDimensionNombre: {
+    fontFamily: "VT323",
+    fontSize: 18,
+    color: COLORS.violet,
+    marginBottom: 6,
+  },
+  iaDimensionExpl: {
+    fontFamily: "VT323",
+    fontSize: 14,
+    color: COLORS.text,
+    lineHeight: 19,
+  },
+
+  iaRecoGrid: {
+    gap: 10,
+    marginBottom: 16,
+  },
+  iaRecoCard: {
+    borderWidth: 1,
+    borderColor: COLORS.green,
+    borderRadius: 6,
+    backgroundColor: "rgba(0,230,118,0.05)",
+    padding: 14,
+  },
+  iaRecoNum: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: COLORS.green,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 6,
+  },
+  iaRecoNumText: {
+    fontFamily: "VT323",
+    fontSize: 13,
+    color: "#0F172A",
+    fontWeight: "bold",
+  },
+  iaRecoTitulo: {
+    fontFamily: "VT323",
+    fontSize: 16,
+    color: COLORS.green,
+    marginBottom: 4,
+  },
+  iaRecoTexto: {
+    fontFamily: "VT323",
+    fontSize: 14,
+    color: COLORS.text,
+    lineHeight: 19,
   },
 
   privacyNote: {
