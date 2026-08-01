@@ -26,4 +26,9 @@ export const API_ENDPOINTS = {
   sesionCompleta: `${API_BASE_URL}/sesion/completa`,
   retroalimentacion: `${API_BASE_URL}/sesion/retroalimentacion`,
   health: `${API_BASE_URL}/health`,
+  // ── Autenticación (misma API que usa la web: inicio_sesion.js / registro.js) ──
+  authLogin: `${API_BASE_URL}/auth/login`,
+  authRegistro: `${API_BASE_URL}/auth/registro`,
+  authLogout: `${API_BASE_URL}/auth/logout`,
+  authMe: `${API_BASE_URL}/auth/me`,
 };

@@ -7,22 +7,22 @@
 //  a donde navega el botón CONTINUAR de instrucciones.tsx.
 // ─────────────────────────────────────────────
 
-import React, { useEffect, useState } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  StyleSheet,
-  ScrollView,
-  Alert,
-} from "react-native";
-import { router } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
-import SelectField, { SelectOption } from "../components/select";
 import { API_ENDPOINTS } from "@/constants/api";
 import { useSession } from "@/context/session";
- 
+import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
+import { useEffect, useState } from "react";
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import SelectField, { SelectOption } from "../components/select";
+
 const USO_TELEFONO_OPTS: SelectOption[] = [
   { label: "1 hora o menos", value: "1 hora o menos" },
   { label: "1-3 horas", value: "1-3 horas" },
@@ -30,7 +30,7 @@ const USO_TELEFONO_OPTS: SelectOption[] = [
   { label: "5-7 horas", value: "5-7 horas" },
   { label: "7 horas o más", value: "7 horas o más" },
 ];
- 
+
 const APPS_OPTS: SelectOption[] = [
   { label: "Facebook", value: "Facebook" },
   { label: "Instagram", value: "Instagram" },
@@ -41,10 +41,10 @@ const APPS_OPTS: SelectOption[] = [
   { label: "WhatsApp", value: "WhatsApp" },
   { label: "Otras", value: "otras" },
 ];
- 
-function calcularEdad(fecha: string): number | "" {
-  if (!fecha) return "";
-  const nac = new Date(fecha);
+
+function calcularEdad(fechaISO: string): number | "" {
+  if (!fechaISO) return "";
+  const nac = new Date(fechaISO);
   if (isNaN(nac.getTime())) return "";
   const hoy = new Date();
   let edad = hoy.getFullYear() - nac.getFullYear();
@@ -52,16 +52,35 @@ function calcularEdad(fecha: string): number | "" {
   if (mes < 0 || (mes === 0 && hoy.getDate() < nac.getDate())) edad--;
   return edad;
 }
- 
+
+// Da formato DD/MM/AAAA mientras el usuario escribe solo dígitos.
+function formatearFechaInput(texto: string): string {
+  const digitos = texto.replace(/\D/g, "").slice(0, 8); // máx 8 dígitos: DDMMAAAA
+  const dia = digitos.slice(0, 2);
+  const mes = digitos.slice(2, 4);
+  const anio = digitos.slice(4, 8);
+
+  if (digitos.length <= 2) return dia;
+  if (digitos.length <= 4) return `${dia}/${mes}`;
+  return `${dia}/${mes}/${anio}`;
+}
+
+// Convierte DD/MM/AAAA (lo que ve el usuario) a AAAA-MM-DD (lo que espera el backend).
+function fechaDisplayToISO(fechaDisplay: string): string {
+  const [dia, mes, anio] = fechaDisplay.split("/");
+  if (!dia || !mes || !anio || anio.length < 4) return "";
+  return `${anio}-${mes}-${dia}`;
+}
+
 export default function Formulario() {
   const { setUsuario, setAcademico, setDispositivo } = useSession();
- 
+
   // Catálogos cargados desde la API
   const [generos, setGeneros] = useState<SelectOption[]>([]);
   const [carreras, setCarreras] = useState<SelectOption[]>([]);
   const [cargandoGeneros, setCargandoGeneros] = useState(true);
   const [cargandoCarreras, setCargandoCarreras] = useState(true);
- 
+
   // Campos del formulario
   const [nombre, setNombre] = useState("");
   const [pApellido, setPApellido] = useState("");
@@ -72,19 +91,19 @@ export default function Formulario() {
   const [usoTelefono, setUsoTelefono] = useState("");
   const [apps, setApps] = useState("");
   const [appsOtra, setAppsOtra] = useState("");
- 
+
   useEffect(() => {
     cargarGeneros();
     cargarCarreras();
   }, []);
- 
+
   async function cargarGeneros() {
     try {
       const res = await fetch(API_ENDPOINTS.generos);
       const json = await res.json();
       if (json.ok && json.data?.length) {
         setGeneros(
-          json.data.map((g: any) => ({ label: g.descr, value: String(g.id) }))
+          json.data.map((g: any) => ({ label: g.descr, value: String(g.id) })),
         );
       }
     } catch (err) {
@@ -93,14 +112,14 @@ export default function Formulario() {
       setCargandoGeneros(false);
     }
   }
- 
+
   async function cargarCarreras() {
     try {
       const res = await fetch(API_ENDPOINTS.carreras);
       const json = await res.json();
       if (json.ok && json.data?.length) {
         setCarreras(
-          json.data.map((c: any) => ({ label: c.descr, value: String(c.id) }))
+          json.data.map((c: any) => ({ label: c.descr, value: String(c.id) })),
         );
       }
     } catch (err) {
@@ -109,68 +128,99 @@ export default function Formulario() {
       setCargandoCarreras(false);
     }
   }
- 
+
   function procesarContinuar() {
     const appTop = apps === "otras" ? appsOtra.trim() : apps;
-    const edad = calcularEdad(fechaNac);
- 
-    if (!nombre.trim()) return Alert.alert("Falta un dato", "Por favor ingresa tu nombre.");
-    if (!pApellido.trim()) return Alert.alert("Falta un dato", "Por favor ingresa tu primer apellido.");
-    if (!sApellido.trim()) return Alert.alert("Falta un dato", "Por favor ingresa tu segundo apellido.");
-    if (!fechaNac) return Alert.alert("Falta un dato", "Por favor ingresa tu fecha de nacimiento (AAAA-MM-DD).");
-    if (!genero) return Alert.alert("Falta un dato", "Por favor selecciona tu género.");
-    if (!carrera) return Alert.alert("Falta un dato", "Por favor selecciona tu carrera.");
-    if (!usoTelefono) return Alert.alert("Falta un dato", "Por favor selecciona las horas de uso del celular.");
-    if (!appTop) return Alert.alert("Falta un dato", "Por favor selecciona la app que más tiempo te quita.");
- 
+    const fechaNacISO = fechaDisplayToISO(fechaNac);
+    const edad = calcularEdad(fechaNacISO);
+
+    if (!nombre.trim())
+      return Alert.alert("Falta un dato", "Por favor ingresa tu nombre.");
+    if (!pApellido.trim())
+      return Alert.alert(
+        "Falta un dato",
+        "Por favor ingresa tu primer apellido.",
+      );
+    if (!sApellido.trim())
+      return Alert.alert(
+        "Falta un dato",
+        "Por favor ingresa tu segundo apellido.",
+      );
+    if (!fechaNacISO)
+      return Alert.alert(
+        "Falta un dato",
+        "Por favor ingresa tu fecha de nacimiento (DD/MM/AAAA).",
+      );
+    if (!genero)
+      return Alert.alert("Falta un dato", "Por favor selecciona tu género.");
+    if (!carrera)
+      return Alert.alert("Falta un dato", "Por favor selecciona tu carrera.");
+    if (!usoTelefono)
+      return Alert.alert(
+        "Falta un dato",
+        "Por favor selecciona las horas de uso del celular.",
+      );
+    if (!appTop)
+      return Alert.alert(
+        "Falta un dato",
+        "Por favor selecciona la app que más tiempo te quita.",
+      );
+
     const generoText = generos.find((g) => g.value === genero)?.label || "";
     const carreraText = carreras.find((c) => c.value === carrera)?.label || "";
- 
+
     // ── Guardar en la mochila (SessionContext) ──
     setUsuario({
       nombre: nombre.trim(),
       p_apellido: pApellido.trim(),
       s_apellido: sApellido.trim(),
-      fecha_nac: fechaNac,
+      fecha_nac: fechaNacISO,
       edad,
       id_genero: parseInt(genero, 10),
       genero: generoText,
     });
- 
+
     setAcademico({
       id_carrera: parseInt(carrera, 10),
       carrera: carreraText,
       grado: 1,
     });
- 
+
     setDispositivo({
       horas_celular: usoTelefono,
       apps_distractoras: [appTop],
     });
- 
+
     // Siguiente pantalla: Test Stroop
     router.push("./stroop");
   }
- 
+
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <Pressable style={styles.backButton} onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={24} color="white" />
         </Pressable>
- 
+
         <View style={styles.tituloWrap}>
-          <Text style={[styles.tituloSombra, { color: "#F43F5E", top: -2, left: 90 }]}>
+          <Text
+            style={[
+              styles.tituloSombra,
+              { color: "#F43F5E", top: -2, left: 90 },
+            ]}
+          >
             FORMULARIO DE DATOS
           </Text>
-          <Text style={[styles.tituloSombra, { color: "#38BDF8", top: 2, left: 90 }]}>
+          <Text
+            style={[styles.tituloSombra, { color: "#38BDF8", top: 2, left: 2 }]}
+          >
             FORMULARIO DE DATOS
           </Text>
           <Text style={styles.titulo}>FORMULARIO DE DATOS</Text>
         </View>
- 
+
         <View style={styles.linea} />
- 
+
         {/* ── Nombres ── */}
         <View style={styles.campo}>
           <Text style={styles.label}>Primer apellido:</Text>
@@ -182,7 +232,7 @@ export default function Formulario() {
             placeholderTextColor="#64748B"
           />
         </View>
- 
+
         <View style={styles.campo}>
           <Text style={styles.label}>Segundo apellido:</Text>
           <TextInput
@@ -193,7 +243,7 @@ export default function Formulario() {
             placeholderTextColor="#64748B"
           />
         </View>
- 
+
         <View style={styles.campo}>
           <Text style={styles.label}>Nombre:</Text>
           <TextInput
@@ -204,7 +254,7 @@ export default function Formulario() {
             placeholderTextColor="#64748B"
           />
         </View>
- 
+
         {/* ── Género ── */}
         <SelectField
           label="Género"
@@ -213,20 +263,21 @@ export default function Formulario() {
           options={generos}
           loading={cargandoGeneros}
         />
- 
+
         {/* ── Fecha de nacimiento ── */}
         <View style={styles.campo}>
           <Text style={styles.label}>Fecha de nacimiento</Text>
           <TextInput
             style={styles.input}
             value={fechaNac}
-            onChangeText={setFechaNac}
-            placeholder="AAAA-MM-DD"
+            onChangeText={(texto) => setFechaNac(formatearFechaInput(texto))}
+            placeholder="DD/MM/AAAA"
             placeholderTextColor="#64748B"
-            keyboardType="numbers-and-punctuation"
+            keyboardType="number-pad"
+            maxLength={10}
           />
         </View>
- 
+
         {/* ── Carrera ── */}
         <SelectField
           label="Carrera"
@@ -235,9 +286,9 @@ export default function Formulario() {
           options={carreras}
           loading={cargandoCarreras}
         />
- 
+
         <View style={styles.linea} />
- 
+
         {/* ── Uso del teléfono ── */}
         <SelectField
           label="Uso del teléfono"
@@ -245,7 +296,7 @@ export default function Formulario() {
           onChange={setUsoTelefono}
           options={USO_TELEFONO_OPTS}
         />
- 
+
         {/* ── Apps ── */}
         <SelectField
           label="Aplicaciones en las que pasa más tiempo o le quitan tiempo"
@@ -253,7 +304,7 @@ export default function Formulario() {
           onChange={setApps}
           options={APPS_OPTS}
         />
- 
+
         {apps === "otras" && (
           <View style={styles.campo}>
             <TextInput
@@ -265,7 +316,7 @@ export default function Formulario() {
             />
           </View>
         )}
- 
+
         <Pressable
           style={({ pressed }) => [
             styles.continuarButton,
@@ -279,7 +330,7 @@ export default function Formulario() {
     </View>
   );
 }
- 
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,

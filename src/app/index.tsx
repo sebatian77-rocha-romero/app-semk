@@ -1,8 +1,15 @@
-import { View, Text, Pressable, StyleSheet, useWindowDimensions } from "react-native";
-import { useEffect, useRef } from "react";
-import { Animated } from "react-native";
-import RainBackground from "../components/lluvia";
+import { useSession } from "@/context/session";
 import { router } from "expo-router";
+import { useEffect, useRef } from "react";
+import {
+  Animated,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import RainBackground from "../components/lluvia";
 
 function GlitchHeaderTitle() {
   const offset = useRef(new Animated.Value(0)).current;
@@ -10,25 +17,43 @@ function GlitchHeaderTitle() {
   useEffect(() => {
     Animated.loop(
       Animated.sequence([
-        Animated.timing(offset, { toValue: 2, duration: 90, useNativeDriver: true }),
-        Animated.timing(offset, { toValue: -2, duration: 90, useNativeDriver: true }),
-        Animated.timing(offset, { toValue: 0, duration: 90, useNativeDriver: true }),
+        Animated.timing(offset, {
+          toValue: 2,
+          duration: 90,
+          useNativeDriver: true,
+        }),
+        Animated.timing(offset, {
+          toValue: -2,
+          duration: 90,
+          useNativeDriver: true,
+        }),
+        Animated.timing(offset, {
+          toValue: 0,
+          duration: 90,
+          useNativeDriver: true,
+        }),
         Animated.delay(2000),
-      ])
+      ]),
     ).start();
   }, []);
 
   return (
     <View style={styles.glitchWrap}>
       <Animated.Text
-        style={[styles.glitchLayer, { color: "#F43F5E", transform: [{ translateX: offset }] }]}
+        style={[
+          styles.glitchLayer,
+          { color: "#F43F5E", transform: [{ translateX: offset }] },
+        ]}
       >
         SISTEMA S.E.M.K
       </Animated.Text>
       <Animated.Text
         style={[
           styles.glitchLayer,
-          { color: "#38BDF8", transform: [{ translateX: Animated.multiply(offset, -1) }] },
+          {
+            color: "#38BDF8",
+            transform: [{ translateX: Animated.multiply(offset, -1) }],
+          },
         ]}
       >
         SISTEMA S.E.M.K
@@ -41,6 +66,11 @@ function GlitchHeaderTitle() {
 export default function Home() {
   const { width } = useWindowDimensions();
   const isSmall = width < 380;
+  const { cuenta, checarSesion, cerrarSesion } = useSession();
+
+  useEffect(() => {
+    checarSesion();
+  }, []);
 
   return (
     <View style={styles.container}>
@@ -50,6 +80,30 @@ export default function Home() {
         <GlitchHeaderTitle />
         <View style={styles.divider} />
         <Text style={styles.subtitle}>Retención de atención</Text>
+      </View>
+
+      <View style={styles.authNav}>
+        {cuenta?.logueado ? (
+          <>
+            <Text style={styles.authNavText}>
+              Hola, {cuenta.nombre || cuenta.email}
+            </Text>
+            <Text style={styles.authNavSep}>|</Text>
+            <Pressable onPress={() => cerrarSesion()}>
+              <Text style={styles.authNavLink}>Cerrar sesión</Text>
+            </Pressable>
+          </>
+        ) : (
+          <>
+            <Pressable onPress={() => router.push("/login2")}>
+              <Text style={styles.authNavLink}>Iniciar sesión</Text>
+            </Pressable>
+            <Text style={styles.authNavSep}>|</Text>
+            <Pressable onPress={() => router.push("/registro")}>
+              <Text style={styles.authNavLink}>Registrarse</Text>
+            </Pressable>
+          </>
+        )}
       </View>
 
       <View style={styles.cCuadro}>
@@ -136,6 +190,30 @@ const styles = StyleSheet.create({
     color: "#38BDF8",
     fontSize: 20,
     textAlign: "center",
+  },
+
+  authNav: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+
+  authNavText: {
+    fontFamily: "VT323",
+    color: "#94A3B8",
+    fontSize: 15,
+  },
+
+  authNavLink: {
+    fontFamily: "VT323",
+    color: "#38BDF8",
+    fontSize: 15,
+    letterSpacing: 0.5,
+  },
+
+  authNavSep: {
+    color: "#334155",
+    fontSize: 14,
   },
 
   cCuadro: {
