@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────
-//  src/components/SelectField.tsx
+//  src/components/Select.tsx
 //  Select estilizado (RN no tiene <select> nativo).
 //  Toca la caja -> se abre un modal con la lista de opciones.
 // ─────────────────────────────────────────────
@@ -46,6 +46,7 @@ export default function SelectField({
     <View style={styles.campo}>
       <Text style={styles.label}>{label}</Text>
       <Pressable
+        collapsable={false}
         style={[styles.selectBox, disabled && styles.selectBoxDisabled]}
         onPress={() => !disabled && setOpen(true)}
       >
