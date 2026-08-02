@@ -1,8 +1,18 @@
-// src/context/session.tsx
+// IMPORTANTE — por qué está hecho así:
+// ll backend en Railway (routes/auth.routes.js) usa un JWT(json web toke) guardado en una
+// cookie httpOnly (`semk_token`), NO un token en el cuerpo de la respuesta
+// JSON. /login, /registro y   nunca mandan un campo `token`.
+// Por eso aquí NO usamos AsyncStorage + Authorization: Bearer — usamos
+// `credentials: "include"` en cada fetch para que el navegador/RN mande y
+// reciba esa cookie automáticamente, igual que la versión web.
+//
+// Además, POST /api/sesion/completa NO requiere sesión iniciada (el diseño
+// original es de acceso público, sin registro obligatorio). Por eso
+// enviarSesion() ya no bloquea el envío cuando no hay cuenta logueada.
+
 import { API_ENDPOINTS } from "@/constants/api";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useState } from "react";
 
 // --- Tipos ---
 interface Usuario {
@@ -67,16 +77,16 @@ interface NbackResult {
   duracion_total_ms: number;
 }
 
-interface Cuenta {
+export interface Cuenta {
   logueado: boolean;
-  id?: number;
+  usuario_id?: number;
   email?: string;
   nombre?: string;
   p_apellido?: string;
   s_apellido?: string;
-  fecha_nac?: string;
+  fecha_nac?: string; // YYYY-MM-DD, para prellenar el Formulario
   id_genero?: number;
-  token?: string;
+  ultima_sesion_id?: number | null;
 }
 
 interface SessionContextProps {
@@ -99,11 +109,26 @@ interface SessionContextProps {
   setNback: (data: NbackResult) => void;
   // Acciones
   checarSesion: () => Promise<void>;
-  iniciarSesion: (email: string, password: string) => Promise<any>;
-  registrarCuenta: (data: any) => Promise<any>;
+  iniciarSesion: (
+    email: string,
+    password: string,
+  ) => Promise<{
+    ok: boolean;
+    message?: string;
+    ultima_sesion_id?: number | null;
+  }>;
+  registrarCuenta: (
+    data: Record<string, any>,
+  ) => Promise<{ ok: boolean; message?: string }>;
   cerrarSesion: () => Promise<void>;
-  enviarSesion: (data: { nback?: NbackResult }) => Promise<any>;
-  cargarResultadosDeSesion: (sesionId: number) => Promise<any>;
+  enviarSesion: (overrides?: {
+    stroop?: StroopResult;
+    sart?: SartResult;
+    nback?: NbackResult;
+  }) => Promise<{ ok: boolean; message?: string; sesion_id?: number }>;
+  cargarResultadosDeSesion: (
+    sesionId: number,
+  ) => Promise<{ ok: boolean; message?: string }>;
 }
 
 const SessionContext = createContext<SessionContextProps | undefined>(
@@ -121,230 +146,231 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({
   const [nback, setNback] = useState<NbackResult | null>(null);
   const [cuenta, setCuenta] = useState<Cuenta | null>(null);
 
-  // --- Obtener token ---
-  const getToken = async (): Promise<string | null> => {
+  // --- Checar sesión (GET /api/auth/me, cookie httpOnly) ---
+  const checarSesion = useCallback(async () => {
     try {
-      const token = await AsyncStorage.getItem("token");
-      return token;
-    } catch (error) {
-      console.error("[SEMK] Error al obtener token:", error);
-      return null;
-    }
-  };
-
-  // --- Checar sesión ---
-  const checarSesion = async () => {
-    try {
-      const token = await AsyncStorage.getItem("token");
-      if (!token) {
-        setCuenta({ logueado: false });
-        return;
-      }
-
-      const response = await fetch(API_ENDPOINTS.authMe, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+      const res = await fetch(API_ENDPOINTS.authMe, {
+        credentials: "include",
       });
+      const data = await res.json();
 
-      const data = await response.json();
-
-      if (data.ok && data.data) {
+      if (data.ok && data.logueado) {
         setCuenta({
           logueado: true,
-          id: data.data.id,
-          email: data.data.email,
-          nombre: data.data.nombre,
-          p_apellido: data.data.p_apellido,
-          s_apellido: data.data.s_apellido,
-          fecha_nac: data.data.fecha_nac,
-          id_genero: data.data.id_genero,
-          token: token,
+          usuario_id: data.usuario_id,
+          email: data.email,
+          nombre: data.nombre,
+          p_apellido: data.p_apellido,
+          s_apellido: data.s_apellido,
+          fecha_nac: data.fecha_nac,
+          id_genero: data.id_genero,
+          ultima_sesion_id: data.ultima_sesion_id ?? null,
         });
       } else {
-        await AsyncStorage.removeItem("token");
         setCuenta({ logueado: false });
       }
-    } catch (error) {
-      console.error("[SEMK] Error al checar sesión:", error);
+    } catch (err) {
+      console.error("[SEMK] Error al checar sesión:", err);
       setCuenta({ logueado: false });
     }
-  };
+  }, []);
 
-  // --- Iniciar sesión ---
-  const iniciarSesion = async (email: string, password: string) => {
-    try {
-      const response = await fetch(API_ENDPOINTS.authLogin, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ email, pass: password }),
-      });
-
-      const data = await response.json();
-
-      if (data.ok && data.token) {
-        await AsyncStorage.setItem("token", data.token);
-        setCuenta({
-          logueado: true,
-          id: data.usuario?.id,
-          email: data.usuario?.email,
-          nombre: data.usuario?.nombre,
-          p_apellido: data.usuario?.p_apellido,
-          s_apellido: data.usuario?.s_apellido,
-          fecha_nac: data.usuario?.fecha_nac,
-          id_genero: data.usuario?.id_genero,
-          token: data.token,
+  // --- Iniciar sesión (POST /api/auth/login) ---
+  const iniciarSesion = useCallback(
+    async (email: string, password: string) => {
+      try {
+        const res = await fetch(API_ENDPOINTS.authLogin, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, pass: password }),
         });
-        return { ok: true, ultima_sesion_id: data.ultima_sesion_id };
+        const data = await res.json();
+
+        if (!data.ok) {
+          return {
+            ok: false,
+            message: data.message || "Correo o contraseña incorrectos.",
+          };
+        }
+
+        // /login solo regresa usuario_id/email/ultima_sesion_id. Pedimos
+        // el perfil completo (nombre, apellidos, fecha_nac, id_genero) para
+        // poder prellenar el Formulario sin volver a preguntar.
+        await checarSesion();
+
+        return { ok: true, ultima_sesion_id: data.ultima_sesion_id ?? null };
+      } catch (err) {
+        console.error("[SEMK] Error al iniciar sesión:", err);
+        return { ok: false, message: "Error de conexión. Intenta de nuevo." };
       }
+    },
+    [checarSesion],
+  );
 
-      return { ok: false, message: data.message || "Error al iniciar sesión" };
-    } catch (error) {
-      console.error("[SEMK] Error en login:", error);
-      return { ok: false, message: "Error de conexión" };
-    }
-  };
-
-  // --- Registrar cuenta ---
-  const registrarCuenta = async (data: any) => {
+  // --- Registrar cuenta (POST /api/auth/registro) ---
+  const registrarCuenta = useCallback(async (payload: Record<string, any>) => {
     try {
-      const response = await fetch(API_ENDPOINTS.authRegistro, {
+      const res = await fetch(API_ENDPOINTS.authRegistro, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(data),
-      });
-
-      const result = await response.json();
-
-      if (result.ok && result.token) {
-        await AsyncStorage.setItem("token", result.token);
-        setCuenta({
-          logueado: true,
-          id: result.usuario?.id,
-          email: result.usuario?.email,
-          nombre: result.usuario?.nombre,
-          p_apellido: result.usuario?.p_apellido,
-          s_apellido: result.usuario?.s_apellido,
-          fecha_nac: result.usuario?.fecha_nac,
-          id_genero: result.usuario?.id_genero,
-          token: result.token,
-        });
-        return { ok: true };
-      }
-
-      return { ok: false, message: result.message || "Error al registrar" };
-    } catch (error) {
-      console.error("[SEMK] Error en registro:", error);
-      return { ok: false, message: "Error de conexión" };
-    }
-  };
-
-  // --- Cerrar sesión ---
-  const cerrarSesion = async () => {
-    try {
-      await AsyncStorage.removeItem("token");
-      setCuenta({ logueado: false });
-      router.replace("/");
-    } catch (error) {
-      console.error("[SEMK] Error al cerrar sesión:", error);
-    }
-  };
-
-  // --- ENVIAR SESIÓN COMPLETA (CORREGIDO) ---
-  const enviarSesion = async (data: { nback?: NbackResult }) => {
-    try {
-      const token = await getToken();
-      if (!token) {
-        console.warn("[SEMK] No hay token, usuario no autenticado");
-        return { ok: false, message: "No autenticado" };
-      }
-
-      const payload = {
-        usuario: usuario || undefined,
-        academico: academico || undefined,
-        dispositivo: dispositivo || undefined,
-        stroop: stroop || undefined,
-        sart: sart || undefined,
-        nback: data.nback || nback || undefined,
-      };
-
-      // Verificar que tengamos datos para enviar
-      if (!payload.stroop || !payload.sart || !payload.nback) {
-        console.warn("[SEMK] Faltan datos de tests para enviar");
-        return { ok: false, message: "Faltan datos de tests" };
-      }
-
-      console.log(
-        "[SEMK] Enviando sesión completa a:",
-        API_ENDPOINTS.sesionCompleta,
-      );
-      console.log("[SEMK] Payload:", JSON.stringify(payload, null, 2));
-
-      const response = await fetch(API_ENDPOINTS.sesionCompleta, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
+      const data = await res.json();
 
-      const result = await response.json();
-      console.log("[SEMK] Respuesta del servidor:", result);
-
-      if (result.ok) {
-        return { ok: true, sesion_id: result.sesion_id };
+      if (!data.ok) {
+        return {
+          ok: false,
+          message: data.message || "No se pudo crear la cuenta.",
+        };
       }
 
-      return { ok: false, message: result.message || "Error al guardar" };
-    } catch (error) {
-      console.error("[SEMK] Error al enviar sesión:", error);
-      const errorMessage =
-        error instanceof Error ? error.message : "Error de conexión";
-      return { ok: false, message: errorMessage };
-    }
-  };
-
-  // --- Cargar resultados de una sesión ---
-  const cargarResultadosDeSesion = async (sesionId: number) => {
-    try {
-      const token = await getToken();
-      if (!token) {
-        return { ok: false, message: "No autenticado" };
-      }
-
-      const response = await fetch(API_ENDPOINTS.sesionPorId(sesionId), {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+      // Ya tenemos todos estos datos porque el usuario los acaba de
+      // escribir en el formulario de registro — no hace falta otra llamada.
+      setCuenta({
+        logueado: true,
+        usuario_id: data.usuario_id,
+        email: data.email,
+        nombre: payload.nombre,
+        p_apellido: payload.p_apellido,
+        s_apellido: payload.s_apellido,
+        fecha_nac: payload.fecha_nac,
+        id_genero: payload.id_genero,
+        ultima_sesion_id: null,
       });
 
-      const data = await response.json();
+      return { ok: true };
+    } catch (err) {
+      console.error("[SEMK] Error al registrar cuenta:", err);
+      return { ok: false, message: "Error de conexión. Intenta de nuevo." };
+    }
+  }, []);
 
-      if (data.ok && data.data) {
-        // Cargar los datos en el contexto
-        if (data.data.stroop) setStroop(data.data.stroop);
-        if (data.data.sart) setSart(data.data.sart);
-        if (data.data.nback) setNback(data.data.nback);
-        return { ok: true, data: data.data };
+  // --- Cerrar sesión (POST /api/auth/logout) ---
+  const cerrarSesion = useCallback(async () => {
+    try {
+      await fetch(API_ENDPOINTS.authLogout, {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch (err) {
+      console.warn("[SEMK] Error al cerrar sesión:", err);
+    }
+    setCuenta({ logueado: false });
+    router.replace("/");
+  }, []);
+
+  // --- Enviar sesión completa (POST /api/sesion/completa) ---
+  // No requiere estar logueado: el backend acepta invitados. Si hay una
+  // cuenta activa, mandamos id_usuario_existente para reusar esa fila de
+  // `usuarios` en vez de crear una nueva.
+  const enviarSesion = useCallback(
+    async (overrides?: {
+      stroop?: StroopResult;
+      sart?: SartResult;
+      nback?: NbackResult;
+    }) => {
+      const stroopFinal = overrides?.stroop || stroop;
+      const sartFinal = overrides?.sart || sart;
+      const nbackFinal = overrides?.nback || nback;
+
+      if (!academico || !stroopFinal || !sartFinal || !nbackFinal) {
+        console.warn("[SEMK] Faltan datos de tests para enviar", {
+          academico: !!academico,
+          stroop: !!stroopFinal,
+          sart: !!sartFinal,
+          nback: !!nbackFinal,
+        });
+        return { ok: false, message: "Faltan datos de tests por completar." };
       }
 
-      return { ok: false, message: data.message || "Error al cargar" };
-    } catch (error) {
-      console.error("[SEMK] Error al cargar resultados:", error);
-      const errorMessage =
-        error instanceof Error ? error.message : "Error de conexión";
-      return { ok: false, message: errorMessage };
-    }
-  };
+      const payload: Record<string, any> = {
+        usuario,
+        academico,
+        dispositivo: dispositivo || {
+          horas_celular: "",
+          apps_distractoras: [],
+        },
+        stroop: stroopFinal,
+        sart: sartFinal,
+        nback: nbackFinal,
+      };
 
-  // --- Efecto para checar sesión al inicio ---
-  useEffect(() => {
-    checarSesion();
+      if (cuenta?.logueado && cuenta.usuario_id) {
+        payload.id_usuario_existente = cuenta.usuario_id;
+      }
+
+      try {
+        console.log(
+          "[SEMK] Enviando sesión completa a:",
+          API_ENDPOINTS.sesionCompleta,
+        );
+
+        const res = await fetch(API_ENDPOINTS.sesionCompleta, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        console.log("[SEMK] Respuesta del servidor:", data);
+
+        if (!data.ok) {
+          return {
+            ok: false,
+            message: data.message || "Error al guardar la sesión.",
+          };
+        }
+        return { ok: true, sesion_id: data.sesion_id };
+      } catch (err) {
+        console.error("[SEMK] Error al enviar sesión:", err);
+        return {
+          ok: false,
+          message: "Error de conexión. No se pudo guardar en el servidor.",
+        };
+      }
+    },
+    [usuario, academico, dispositivo, stroop, sart, nback, cuenta],
+  );
+
+  // --- Cargar resultados de una sesión ya guardada (GET /api/sesion/:id) ---
+  const cargarResultadosDeSesion = useCallback(async (idSesion: number) => {
+    try {
+      const res = await fetch(API_ENDPOINTS.sesionPorId(idSesion));
+      const json = await res.json();
+      if (!json.ok || !json.data) {
+        return {
+          ok: false,
+          message: json.message || "No se pudo cargar tu última sesión.",
+        };
+      }
+
+      const { usuario: u, stroop: s, sart: sa, nback: nb } = json.data;
+
+      if (u) {
+        setUsuario({
+          nombre: u.nombre || "",
+          p_apellido: u.p_apellido || "",
+          s_apellido: u.s_apellido || "",
+          fecha_nac: u.fecha_nac || "",
+          edad: "",
+          id_genero: u.id_genero ?? 0,
+          genero: "",
+        });
+      }
+      if (s) setStroop({ ...s, detalle: s.detalle || [] });
+      if (sa) setSart(sa);
+      if (nb) setNback(nb);
+
+      return { ok: true };
+    } catch (err) {
+      console.error("[SEMK] Error al cargar resultados de sesión:", err);
+      return {
+        ok: false,
+        message: "Error de conexión al cargar tus resultados.",
+      };
+    }
   }, []);
 
   return (
