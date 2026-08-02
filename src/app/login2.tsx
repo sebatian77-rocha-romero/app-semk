@@ -174,6 +174,8 @@ export default function Login() {
                 autoCapitalize="none"
                 autoCorrect={false}
                 keyboardType="email-address"
+                autoComplete="off"
+                importantForAutofill="no"
                 style={[styles.input, emailFocused && styles.inputFocused]}
               />
 
@@ -194,6 +196,9 @@ export default function Login() {
                   onBlur={() => setPasswordFocused(false)}
                   autoCapitalize="none"
                   autoCorrect={false}
+                  autoComplete="off"
+                  importantForAutofill="no"
+                  textContentType="oneTimeCode"
                   style={styles.passwordInput}
                   blurOnSubmit={false} // Impide que el campo pierda el foco al presionar Enter
                   returnKeyType="done" // Cambia el botón del teclado a "Listo"
@@ -287,8 +292,9 @@ const styles = StyleSheet.create({
   },
   titleGlitch1: {
     position: "absolute",
-    left: -2,
-    top: -2,
+    left: 0,
+    right: 0,
+    transform: [{ translateX: -2 }, { translateY: -2 }],
     color: "#F43F5E",
     opacity: 0.6,
     textShadowColor: "transparent",
@@ -296,8 +302,9 @@ const styles = StyleSheet.create({
   },
   titleGlitch2: {
     position: "absolute",
-    left: 2,
-    top: 2,
+    left: 0,
+    right: 0,
+    transform: [{ translateX: 2 }, { translateY: 2 }],
     color: "#38BDF8",
     opacity: 0.6,
     textShadowColor: "transparent",

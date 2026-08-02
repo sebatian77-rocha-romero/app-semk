@@ -8,6 +8,16 @@
 //  email, pass (min 8, 1 número, 1 mayúscula), c_pass (=== pass).
 // ─────────────────────────────────────────────
 
+// ─────────────────────────────────────────────
+//  src/app/registro.tsx
+//  Pantalla de CREAR CUENTA (registro real).
+//  Antes este archivo era una copia de login2.tsx; ahora llama a
+//  registrarCuenta() del SessionContext, que pega a POST /api/auth/registro
+//  con los campos exactos que valida auth.routes.js:
+//  nombre, p_apellido, s_apellido?, fecha_nac (YYYY-MM-DD), id_genero,
+//  email, pass (min 8, 1 número, 1 mayúscula), c_pass (=== pass).
+// ─────────────────────────────────────────────
+
 import AnimatedBackground from "@/components/AnimatedBackground";
 import Particles from "@/components/Particles";
 import { API_ENDPOINTS } from "@/constants/api";
@@ -254,6 +264,8 @@ export default function Registro() {
                 placeholderTextColor="#94A3B8"
                 value={pApellido}
                 onChangeText={setPApellido}
+                autoComplete="off"
+                importantForAutofill="no"
                 style={styles.input}
               />
 
@@ -263,6 +275,8 @@ export default function Registro() {
                 placeholderTextColor="#94A3B8"
                 value={sApellido}
                 onChangeText={setSApellido}
+                autoComplete="off"
+                importantForAutofill="no"
                 style={styles.input}
               />
 
@@ -272,6 +286,8 @@ export default function Registro() {
                 placeholderTextColor="#94A3B8"
                 value={nombre}
                 onChangeText={setNombre}
+                autoComplete="off"
+                importantForAutofill="no"
                 style={styles.input}
               />
 
@@ -285,6 +301,8 @@ export default function Registro() {
                 }
                 keyboardType="number-pad"
                 maxLength={10}
+                autoComplete="off"
+                importantForAutofill="no"
                 style={styles.input}
               />
 
@@ -305,7 +323,10 @@ export default function Registro() {
                 onFocus={() => setEmailFocused(true)}
                 onBlur={() => setEmailFocused(false)}
                 autoCapitalize="none"
+                autoCorrect={false}
                 keyboardType="email-address"
+                autoComplete="off"
+                importantForAutofill="no"
                 style={[styles.input, emailFocused && styles.inputFocused]}
               />
 
@@ -327,6 +348,9 @@ export default function Registro() {
                   onBlur={() => setPassFocused(false)}
                   autoCapitalize="none"
                   autoCorrect={false}
+                  autoComplete="off"
+                  importantForAutofill="no"
+                  textContentType="oneTimeCode"
                   style={styles.passwordInput}
                   blurOnSubmit={false}
                   returnKeyType="next"
@@ -361,6 +385,9 @@ export default function Registro() {
                   onBlur={() => setCPassFocused(false)}
                   autoCapitalize="none"
                   autoCorrect={false}
+                  autoComplete="off"
+                  importantForAutofill="no"
+                  textContentType="oneTimeCode"
                   style={styles.passwordInput}
                   blurOnSubmit={false}
                   returnKeyType="done"
@@ -455,8 +482,9 @@ const styles = StyleSheet.create({
   },
   titleGlitch1: {
     position: "absolute",
-    left: -2,
-    top: -2,
+    left: 0,
+    right: 0,
+    transform: [{ translateX: -2 }, { translateY: -2 }],
     color: "#F43F5E",
     opacity: 0.6,
     textShadowColor: "transparent",
@@ -464,8 +492,9 @@ const styles = StyleSheet.create({
   },
   titleGlitch2: {
     position: "absolute",
-    left: 2,
-    top: 2,
+    left: 0,
+    right: 0,
+    transform: [{ translateX: 2 }, { translateY: 2 }],
     color: "#38BDF8",
     opacity: 0.6,
     textShadowColor: "transparent",

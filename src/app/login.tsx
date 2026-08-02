@@ -227,13 +227,22 @@ export default function Formulario() {
           <Text
             style={[
               styles.tituloSombra,
-              { color: "#F43F5E", top: -2, left: 90 },
+              {
+                color: "#F43F5E",
+                transform: [{ translateX: -2 }, { translateY: -2 }],
+              },
             ]}
           >
             FORMULARIO DE DATOS
           </Text>
           <Text
-            style={[styles.tituloSombra, { color: "#38BDF8", top: 2, left: 2 }]}
+            style={[
+              styles.tituloSombra,
+              {
+                color: "#38BDF8",
+                transform: [{ translateX: 2 }, { translateY: 2 }],
+              },
+            ]}
           >
             FORMULARIO DE DATOS
           </Text>
@@ -397,6 +406,8 @@ const styles = StyleSheet.create({
   },
   tituloSombra: {
     position: "absolute",
+    left: 0,
+    right: 0,
     fontFamily: "VT323",
     fontSize: 24,
     letterSpacing: 2,
