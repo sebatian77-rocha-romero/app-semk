@@ -332,6 +332,7 @@ export default function Registro() {
 
               <Text style={styles.label}>Contraseña</Text>
               <View
+                collapsable={false}
                 style={[
                   styles.passwordContainer,
                   passFocused && styles.passwordContainerFocused,
@@ -369,6 +370,7 @@ export default function Registro() {
 
               <Text style={styles.label}>Confirmar contraseña</Text>
               <View
+                collapsable={false}
                 style={[
                   styles.passwordContainer,
                   cPassFocused && styles.passwordContainerFocused,

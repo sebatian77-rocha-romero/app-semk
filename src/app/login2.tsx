@@ -181,6 +181,7 @@ export default function Login() {
 
               <Text style={styles.label}>Contraseña</Text>
               <View
+                collapsable={false}
                 style={[
                   styles.passwordContainer,
                   passwordFocused && styles.passwordContainerFocused,
