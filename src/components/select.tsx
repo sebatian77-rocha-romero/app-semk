@@ -120,6 +120,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    width: "100%", // forzara que el select ocupe todo el ancho disponible
   },
   selectBoxDisabled: {
     borderColor: "#475569",
@@ -131,6 +132,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
     flex: 1,
     marginRight: 8,
+    flexShrink: 1, // para que el texto se reduzca si es demasiado largo
+    minWidth: 0, // para que el texto pueda reducirse más allá de su tamaño mínimo
   },
   placeholderText: {
     color: "#64748B",
