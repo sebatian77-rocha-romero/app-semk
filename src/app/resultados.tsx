@@ -30,6 +30,23 @@ function iconoDimension(
   return "hexagon-outline";
 }
 
+// ── Clasificación del Stroop (igual que clasificarStroop() en resultados.js) ──
+// Combina el efecto (interferencia) Y la tasa de error: una tasa de
+// error alta invalida el resultado sin importar el efecto, y un efecto
+// negativo (RT incongruente < RT congruente) es un patrón atípico, no
+// un signo de buen control inhibitorio. Sin esto, un caso con 37.5% de
+// error y efecto -2094ms se clasificaba como "ÓPTIMO".
+type ClasifStroop = "ÓPTIMO" | "MODERADO" | "BAJO";
+
+function clasificarStroop(ef: number, tasaError: number): ClasifStroop {
+  if (tasaError > 25) return "BAJO";
+  if (tasaError > 15) return ef < 150 ? "MODERADO" : "BAJO";
+  if (ef < 0) return "MODERADO";
+  if (ef < 150) return "ÓPTIMO";
+  if (ef < 200) return "MODERADO";
+  return "BAJO";
+}
+
 // ── Parsear la respuesta de la IA (tolerante a fences ```json), igual que en resultados.js ──
 interface RetroEstructurada {
   resumen?: string;
@@ -198,13 +215,13 @@ export default function Resultados() {
   // ── Score global (igual que renderScore()) ──
   const score = useMemo(() => {
     let s = 0;
-    if (stroop)
-      s +=
-        stroop.efecto_stroop_ms < 150
-          ? 33
-          : stroop.efecto_stroop_ms < 200
-            ? 22
-            : 11;
+    if (stroop) {
+      const clasif = clasificarStroop(
+        stroop.efecto_stroop_ms,
+        stroop.tasa_error_pct,
+      );
+      s += clasif === "ÓPTIMO" ? 33 : clasif === "MODERADO" ? 22 : 11;
+    }
     if (sart) {
       const t = sart.errores_comision + sart.errores_omision;
       s += t <= 2 ? 33 : t <= 5 ? 22 : 11;
@@ -219,11 +236,17 @@ export default function Resultados() {
 
   // ── Badges ──
   const badgeStroop = stroop
-    ? stroop.efecto_stroop_ms < 150
-      ? { label: "ÓPTIMO", tipo: "good" as const }
-      : stroop.efecto_stroop_ms < 200
-        ? { label: "MODERADO", tipo: "warn" as const }
-        : { label: "BAJO", tipo: "bad" as const }
+    ? (() => {
+        const clasif = clasificarStroop(
+          stroop.efecto_stroop_ms,
+          stroop.tasa_error_pct,
+        );
+        return clasif === "ÓPTIMO"
+          ? { label: "ÓPTIMO", tipo: "good" as const }
+          : clasif === "MODERADO"
+            ? { label: "MODERADO", tipo: "warn" as const }
+            : { label: "BAJO", tipo: "bad" as const };
+      })()
     : null;
 
   const badgeSart = sart
@@ -247,11 +270,20 @@ export default function Resultados() {
 
   // ── Interpretaciones (igual que renderInterpretaciones()) ──
   const interpStroop = stroop
-    ? stroop.efecto_stroop_ms < 150
-      ? "Excelente control inhibitorio. Ignoras distractores con facilidad."
-      : stroop.efecto_stroop_ms < 200
-        ? `Interferencia moderada (${stroop.efecto_stroop_ms} ms). Algo de dificultad para ignorar información irrelevante.`
-        : `Interferencia alta (${stroop.efecto_stroop_ms} ms). El cerebro tarda considerablemente más ante estímulos conflictivos.`
+    ? (() => {
+        const ef = stroop.efecto_stroop_ms;
+        const err = stroop.tasa_error_pct;
+        const clasif = clasificarStroop(ef, err);
+        if (err > 25)
+          return `Tasa de error alta (${err}%). Los resultados de RT no son confiables como medida de control inhibitorio; probablemente hubo respuestas apresuradas o al azar.`;
+        if (ef < 0)
+          return `Patrón atípico: respondiste más rápido en los ensayos incongruentes que en los congruentes (efecto ${ef} ms). Esto no indica buen control inhibitorio, sino un resultado inusual que conviene repetir.`;
+        if (clasif === "ÓPTIMO")
+          return "Excelente control inhibitorio. Ignoras distractores con facilidad.";
+        if (clasif === "MODERADO")
+          return `Interferencia moderada (${ef} ms). Algo de dificultad para ignorar información irrelevante.`;
+        return `Interferencia alta (${ef} ms). El cerebro tarda considerablemente más ante estímulos conflictivos.`;
+      })()
     : "—";
 
   const interpSart = sart
@@ -279,11 +311,13 @@ export default function Resultados() {
     const mapa: [string, number][] = [
       [
         "Atención selectiva (Stroop)",
-        stroop.efecto_stroop_ms > 200
-          ? 0
-          : stroop.efecto_stroop_ms > 150
-            ? 1
-            : 2,
+        (() => {
+          const clasif = clasificarStroop(
+            stroop.efecto_stroop_ms,
+            stroop.tasa_error_pct,
+          );
+          return clasif === "BAJO" ? 0 : clasif === "MODERADO" ? 1 : 2;
+        })(),
       ],
       [
         "Atención sostenida (SART)",
