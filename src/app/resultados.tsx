@@ -333,6 +333,8 @@ export default function Resultados() {
           const clasif = clasificarStroop(
             stroop.efecto_stroop_ms,
             stroop.tasa_error_pct,
+            stroop.aciertos_congruente,
+            stroop.aciertos_incongruente,
           );
           return clasif === "BAJO" ? 0 : clasif === "MODERADO" ? 1 : 2;
         })(),
