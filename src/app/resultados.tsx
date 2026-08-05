@@ -38,10 +38,19 @@ function iconoDimension(
 // error y efecto -2094ms se clasificaba como "ÓPTIMO".
 type ClasifStroop = "ÓPTIMO" | "MODERADO" | "BAJO";
 
-function clasificarStroop(ef: number, tasaError: number): ClasifStroop {
+function clasificarStroop(
+  ef: number,
+  tasaError: number,
+  acCong?: number,
+  acIncong?: number,
+): ClasifStroop {
   if (tasaError > 25) return "BAJO";
   if (tasaError > 15) return ef < 150 ? "MODERADO" : "BAJO";
   if (ef < 0) return "MODERADO";
+
+  const datosInsuficientes = !acCong || !acIncong;
+  if (datosInsuficientes) return ef < 200 ? "MODERADO" : "BAJO";
+
   if (ef < 150) return "ÓPTIMO";
   if (ef < 200) return "MODERADO";
   return "BAJO";
@@ -219,6 +228,8 @@ export default function Resultados() {
       const clasif = clasificarStroop(
         stroop.efecto_stroop_ms,
         stroop.tasa_error_pct,
+        stroop.aciertos_congruente,
+        stroop.aciertos_incongruente,
       );
       s += clasif === "ÓPTIMO" ? 33 : clasif === "MODERADO" ? 22 : 11;
     }
@@ -240,6 +251,8 @@ export default function Resultados() {
         const clasif = clasificarStroop(
           stroop.efecto_stroop_ms,
           stroop.tasa_error_pct,
+          stroop.aciertos_congruente,
+          stroop.aciertos_incongruente,
         );
         return clasif === "ÓPTIMO"
           ? { label: "ÓPTIMO", tipo: "good" as const }
@@ -273,7 +286,12 @@ export default function Resultados() {
     ? (() => {
         const ef = stroop.efecto_stroop_ms;
         const err = stroop.tasa_error_pct;
-        const clasif = clasificarStroop(ef, err);
+        const clasif = clasificarStroop(
+          ef,
+          err,
+          stroop.aciertos_congruente,
+          stroop.aciertos_incongruente,
+        );
         if (err > 25)
           return `Tasa de error alta (${err}%). Los resultados de RT no son confiables como medida de control inhibitorio; probablemente hubo respuestas apresuradas o al azar.`;
         if (ef < 0)
