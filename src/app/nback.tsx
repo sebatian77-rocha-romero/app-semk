@@ -241,8 +241,10 @@ export default function TestNback() {
     if (stimTimeoutRef.current) clearTimeout(stimTimeoutRef.current);
     setFase("finished");
 
-    const totalTargets = seqRef.current.filter((i) => i.isMatch).length;
-    const totalLures = seqRef.current.length - totalTargets;
+    const completed = Math.min(idxRef.current, seqRef.current.length);
+    const seqCompletada = seqRef.current.slice(0, completed);
+    const totalTargets = seqCompletada.filter((i) => i.isMatch).length;
+    const totalLures = seqCompletada.length - totalTargets;
 
     const avg = rtsRef.current.length
       ? Math.round(
@@ -265,7 +267,7 @@ export default function TestNback() {
       : 0;
 
     const resultado = {
-      nivel_n: 2,
+      nivel_n: nRef.current, // refleja la fase realmente alcanzada, no un valor fijo
       pct_aciertos: pctAciertos,
       aciertos: aciertosRef.current,
       errores_omision: omisionesRef.current,
