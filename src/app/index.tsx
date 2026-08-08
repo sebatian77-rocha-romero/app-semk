@@ -79,7 +79,9 @@ export default function Home() {
       <View style={styles.cuadro}>
         <GlitchHeaderTitle />
         <View style={styles.divider} />
-        <Text style={styles.subtitle}>Retención de atención</Text>
+        <Text style={styles.subtitle}>
+          Sistema de Evaluación de la Memoria y koncentración
+        </Text>
       </View>
 
       <View style={styles.authNav}>

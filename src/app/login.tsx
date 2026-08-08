@@ -9,6 +9,7 @@
 
 import { API_ENDPOINTS } from "@/constants/api";
 import { useSession } from "@/context/session";
+import { obtenerInfoDispositivo } from "@/services/dispositivo";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -150,7 +151,7 @@ export default function Formulario() {
     }
   }
 
-  function procesarContinuar() {
+  async function procesarContinuar() {
     const appTop = apps === "otras" ? appsOtra.trim() : apps;
     const fechaNacISO = fechaDisplayToISO(fechaNac);
     const edad = calcularEdad(fechaNacISO);
@@ -207,9 +208,14 @@ export default function Formulario() {
       grado: 1,
     });
 
+    // origen, tipo de dispositivo, SO y red — equivalente al bloque que
+    // nback.js arma leyendo navigator.userAgent en la web
+    const infoDispositivo = await obtenerInfoDispositivo();
+
     setDispositivo({
       horas_celular: usoTelefono,
       apps_distractoras: [appTop],
+      ...infoDispositivo,
     });
 
     // Siguiente pantalla: Test Stroop

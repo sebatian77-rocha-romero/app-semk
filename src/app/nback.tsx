@@ -1,6 +1,4 @@
-// ─────────────────────────────────────────────
-//  src/app/test-nback.tsx
-//  Calca 1:1 nback.js:
+//  Calca 1:1 nback.js tambien calcado para React Native. 2 fases: práctica (1-back) y real (2-back).
 //  Fase 1: 10 ítems de práctica (1-back, no cuenta para stats)
 //  Fase 2: 20 ítems reales (2-back)
 //  150s totales. Al terminar, guarda en la mochila Y envía
@@ -8,6 +6,7 @@
 // ─────────────────────────────────────────────
 
 import { useSession } from "@/context/session";
+import { registrarPantallaActiva } from "@/services/comportamiento";
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
@@ -74,6 +73,13 @@ export default function TestNback() {
   const [mostrandoLetra, setMostrandoLetra] = useState(false);
   const [mensajeFinal, setMensajeFinal] = useState("");
   const [esperandoRespuesta, setEsperandoRespuesta] = useState(false);
+
+  // Marca este test como la pantalla activa para el tracking de
+  // comportamiento (equivalente a data-test="nback" en la web)
+  useEffect(() => {
+    registrarPantallaActiva("nback");
+    return () => registrarPantallaActiva(null);
+  }, []);
 
   // n=1 durante práctica, n=2 durante fase real
   const nRef = useRef(1);

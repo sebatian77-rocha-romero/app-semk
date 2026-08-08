@@ -1,14 +1,13 @@
-// ─────────────────────────────────────────────
-//  src/app/test-sart.tsx
-//  Calca 1:1 sart.js: 6 bloques de 1-9 (54 estímulos, 6 nogo),
+//  Calca 1:1 sart.js: 6 bloques de 1-9 (54 estímulos, 6 nogo), calcado
 //  180s, cada número visible 1000ms + 250ms de blanco,
 //  botón único RESPONDER, el 3 hay que inhibirlo.
 // ─────────────────────────────────────────────
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { View, Text, Pressable, StyleSheet, Animated } from "react-native";
-import { router } from "expo-router";
 import { useSession } from "@/context/session";
+import { registrarPantallaActiva } from "@/services/comportamiento";
+import { router } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 const SART_TOTAL = 54;
 const SART_DURATION = 180; // 3:00
@@ -44,6 +43,13 @@ export default function TestSart() {
   const [mensajeFinal, setMensajeFinal] = useState("");
   const [esperandoRespuesta, setEsperandoRespuesta] = useState(false);
 
+  // Marca este test como la pantalla activa para el tracking de
+  // comportamiento (equivalente a data-test="sart" en la web)
+  useEffect(() => {
+    registrarPantallaActiva("sart");
+    return () => registrarPantallaActiva(null);
+  }, []);
+
   const seqRef = useRef<number[]>(construirSecuencia());
   const rtStartRef = useRef(0);
   const waitingRef = useRef(false);
@@ -58,8 +64,12 @@ export default function TestSart() {
   const timerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const barraAnim = useRef(new Animated.Value(1)).current;
 
-  useEffect(() => { idxRef.current = idx; }, [idx]);
-  useEffect(() => { secsLeftRef.current = secsLeft; }, [secsLeft]);
+  useEffect(() => {
+    idxRef.current = idx;
+  }, [idx]);
+  useEffect(() => {
+    secsLeftRef.current = secsLeft;
+  }, [secsLeft]);
 
   const mostrarSiguiente = useCallback(() => {
     if (idxRef.current >= SART_TOTAL) {
@@ -118,7 +128,8 @@ export default function TestSart() {
   }, []);
 
   function responder() {
-    if (!waitingRef.current || blankActiveRef.current || fase !== "running") return;
+    if (!waitingRef.current || blankActiveRef.current || fase !== "running")
+      return;
     waitingRef.current = false;
     setEsperandoRespuesta(false);
     if (stimTimeoutRef.current) clearTimeout(stimTimeoutRef.current);
@@ -139,7 +150,7 @@ export default function TestSart() {
       setAciertos(aciertosRef.current);
       rtsRef.current.push(rt);
       const avg = Math.round(
-        rtsRef.current.reduce((a, b) => a + b, 0) / rtsRef.current.length
+        rtsRef.current.reduce((a, b) => a + b, 0) / rtsRef.current.length,
       );
       setAvgRt(avg);
       setEstimuloGrande(false);
@@ -166,7 +177,9 @@ export default function TestSart() {
     const totalNogo = seqCompletada.filter((n) => n === SART_NOGO).length;
 
     const avg = rtsRef.current.length
-      ? Math.round(rtsRef.current.reduce((a, b) => a + b, 0) / rtsRef.current.length)
+      ? Math.round(
+          rtsRef.current.reduce((a, b) => a + b, 0) / rtsRef.current.length,
+        )
       : 0;
 
     let dev = 0;
@@ -174,8 +187,8 @@ export default function TestSart() {
       dev = Math.round(
         Math.sqrt(
           rtsRef.current.reduce((s, r) => s + Math.pow(r - avg, 2), 0) /
-            rtsRef.current.length
-        )
+            rtsRef.current.length,
+        ),
       );
     }
 
@@ -291,10 +304,10 @@ export default function TestSart() {
                   countdownTxt === "¡YA!"
                     ? "#00e676"
                     : countdownTxt === "2"
-                    ? "#ffaa00"
-                    : countdownTxt === "3"
-                    ? "#7b2fff"
-                    : "#ff4444",
+                      ? "#ffaa00"
+                      : countdownTxt === "3"
+                        ? "#7b2fff"
+                        : "#ff4444",
               },
             ]}
           >
@@ -313,12 +326,17 @@ export default function TestSart() {
           </Text>
         )}
 
-        {fase === "finished" && <Text style={styles.mensajeFinal}>{mensajeFinal}</Text>}
+        {fase === "finished" && (
+          <Text style={styles.mensajeFinal}>{mensajeFinal}</Text>
+        )}
       </View>
 
       {fase === "running" && (
         <Pressable
-          style={[styles.btnResponder, !esperandoRespuesta && styles.btnResponderDisabled]}
+          style={[
+            styles.btnResponder,
+            !esperandoRespuesta && styles.btnResponderDisabled,
+          ]}
           onPress={responder}
           disabled={!esperandoRespuesta}
         >
@@ -329,11 +347,15 @@ export default function TestSart() {
       <View style={styles.stats}>
         <View style={styles.stat}>
           <Text style={styles.statLabel}>ACIERTOS</Text>
-          <Text style={[styles.statValue, { color: "#00e676" }]}>{aciertos}</Text>
+          <Text style={[styles.statValue, { color: "#00e676" }]}>
+            {aciertos}
+          </Text>
         </View>
         <View style={styles.stat}>
           <Text style={styles.statLabel}>ERRORES</Text>
-          <Text style={[styles.statValue, { color: "#F43F5E" }]}>{errores}</Text>
+          <Text style={[styles.statValue, { color: "#F43F5E" }]}>
+            {errores}
+          </Text>
         </View>
         <View style={styles.stat}>
           <Text style={styles.statLabel}>RT PROM.</Text>
@@ -347,8 +369,17 @@ export default function TestSart() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0F172A", padding: 20, paddingTop: 60 },
-  header: { flexDirection: "row", justifyContent: "space-between", marginBottom: 14 },
+  container: {
+    flex: 1,
+    backgroundColor: "#0F172A",
+    padding: 20,
+    paddingTop: 60,
+  },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 14,
+  },
   timer: { fontFamily: "VT323", fontSize: 22, fontWeight: "bold" },
   fase: { fontFamily: "VT323", color: "#F8FAFC", fontSize: 18 },
   barraFondo: {
@@ -367,11 +398,26 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: 20,
   },
-  estimuloWrap: { flex: 1, minHeight: 160, alignItems: "center", justifyContent: "center" },
+  estimuloWrap: {
+    flex: 1,
+    minHeight: 160,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   est: { fontFamily: "VT323", fontSize: 90, fontWeight: "bold" },
-  estFeedback: { fontFamily: "VT323", fontSize: 20, textAlign: "center", paddingHorizontal: 20 },
+  estFeedback: {
+    fontFamily: "VT323",
+    fontSize: 20,
+    textAlign: "center",
+    paddingHorizontal: 20,
+  },
   countdownText: { fontFamily: "VT323", fontSize: 90, fontWeight: "bold" },
-  mensajeFinal: { fontFamily: "VT323", color: "#00e676", fontSize: 20, textAlign: "center" },
+  mensajeFinal: {
+    fontFamily: "VT323",
+    color: "#00e676",
+    fontSize: 20,
+    textAlign: "center",
+  },
   btnIniciar: {
     borderWidth: 1,
     borderColor: "#00e676",
@@ -379,7 +425,12 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 28,
   },
-  btnIniciarText: { fontFamily: "VT323", color: "#00e676", fontSize: 22, letterSpacing: 3 },
+  btnIniciarText: {
+    fontFamily: "VT323",
+    color: "#00e676",
+    fontSize: 22,
+    letterSpacing: 3,
+  },
   btnResponder: {
     borderWidth: 2,
     borderColor: "#38BDF8",
@@ -397,6 +448,16 @@ const styles = StyleSheet.create({
   },
   stats: { flexDirection: "row", justifyContent: "space-around" },
   stat: { alignItems: "center" },
-  statLabel: { fontFamily: "VT323", color: "#F8FAFC", fontSize: 12, letterSpacing: 1 },
-  statValue: { fontFamily: "VT323", fontSize: 18, fontWeight: "bold", marginTop: 2 },
+  statLabel: {
+    fontFamily: "VT323",
+    color: "#F8FAFC",
+    fontSize: 12,
+    letterSpacing: 1,
+  },
+  statValue: {
+    fontFamily: "VT323",
+    fontSize: 18,
+    fontWeight: "bold",
+    marginTop: 2,
+  },
 });

@@ -1,15 +1,15 @@
 // ─────────────────────────────────────────────
-//  src/app/test-stroop.tsx
-//  Calca 1:1 la lógica de stroop.js:
+//  es la lógica de stroop.js calcada 1:1 para React Native.
 //  24 ítems (mitad congruentes/incongruentes), shuffle único,
 //  cuenta regresiva 3-2-1-¡YA!, timer de 150s, feedback de 800ms,
 //  cálculo de RT congruente/incongruente y efecto Stroop.
 // ─────────────────────────────────────────────
 
-import React, { useEffect, useRef, useState, useCallback } from "react";
-import { View, Text, Pressable, StyleSheet } from "react-native";
-import { router } from "expo-router";
 import { useSession } from "@/context/session";
+import { registrarPantallaActiva } from "@/services/comportamiento";
+import { router } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 interface StroopItem {
   word: string;
@@ -76,6 +76,13 @@ export default function TestStroop() {
   const [feedback, setFeedback] = useState<Record<string, FeedbackEstado>>({});
   const [mensajeFinal, setMensajeFinal] = useState("");
 
+  // Marca este test como la pantalla activa para el tracking de
+  // comportamiento (equivalente a data-test="stroop" en la web)
+  useEffect(() => {
+    registrarPantallaActiva("stroop");
+    return () => registrarPantallaActiva(null);
+  }, []);
+
   // Datos mutables que no necesitan re-render directo
   const seqRef = useRef<StroopItem[]>(shuffle(STROOP_ITEMS));
   const rtStartRef = useRef(0);
@@ -117,13 +124,21 @@ export default function TestStroop() {
 
     const total = aciertosFinalRef.current + erroresFinalRef.current;
     const avgCong = rtsCongRef.current.length
-      ? Math.round(rtsCongRef.current.reduce((a, b) => a + b, 0) / rtsCongRef.current.length)
+      ? Math.round(
+          rtsCongRef.current.reduce((a, b) => a + b, 0) /
+            rtsCongRef.current.length,
+        )
       : 0;
     const avgIncong = rtsIncongRef.current.length
-      ? Math.round(rtsIncongRef.current.reduce((a, b) => a + b, 0) / rtsIncongRef.current.length)
+      ? Math.round(
+          rtsIncongRef.current.reduce((a, b) => a + b, 0) /
+            rtsIncongRef.current.length,
+        )
       : 0;
     const efectoStroop = avgIncong - avgCong;
-    const tasaError = total ? parseFloat(((erroresFinalRef.current / total) * 100).toFixed(1)) : 0;
+    const tasaError = total
+      ? parseFloat(((erroresFinalRef.current / total) * 100).toFixed(1))
+      : 0;
 
     const resultado = {
       rt_congruente_ms: avgCong,
@@ -140,17 +155,27 @@ export default function TestStroop() {
     };
 
     setStroop(resultado);
-    setMensajeFinal(`✓ TEST COMPLETADO — ${aciertosFinalRef.current}/${STROOP_ITEMS.length} aciertos`);
+    setMensajeFinal(
+      `✓ TEST COMPLETADO — ${aciertosFinalRef.current}/${STROOP_ITEMS.length} aciertos`,
+    );
 
     setTimeout(() => {
       router.push("./sart");
     }, 1500);
   }, [setStroop]);
 
-  useEffect(() => { aciertosFinalRef.current = aciertos; }, [aciertos]);
-  useEffect(() => { erroresFinalRef.current = errores; }, [errores]);
-  useEffect(() => { idxFinalRef.current = idx; }, [idx]);
-  useEffect(() => { secsLeftFinalRef.current = secsLeft; }, [secsLeft]);
+  useEffect(() => {
+    aciertosFinalRef.current = aciertos;
+  }, [aciertos]);
+  useEffect(() => {
+    erroresFinalRef.current = errores;
+  }, [errores]);
+  useEffect(() => {
+    idxFinalRef.current = idx;
+  }, [idx]);
+  useEffect(() => {
+    secsLeftFinalRef.current = secsLeft;
+  }, [secsLeft]);
 
   useEffect(() => {
     if (fase !== "running") return;
@@ -233,7 +258,7 @@ export default function TestStroop() {
 
     // RT promedio corriendo (solo para mostrar en stats)
     const avg = Math.round(
-      rtsRef.current.reduce((a, b) => a + b, 0) / rtsRef.current.length
+      rtsRef.current.reduce((a, b) => a + b, 0) / rtsRef.current.length,
     );
     setAvgRt(avg);
 
@@ -296,10 +321,10 @@ export default function TestStroop() {
                   countdownTxt === "¡YA!"
                     ? "#00e676"
                     : countdownTxt === "2"
-                    ? "#ffaa00"
-                    : countdownTxt === "3"
-                    ? "#7b2fff"
-                    : "#ff4444",
+                      ? "#ffaa00"
+                      : countdownTxt === "3"
+                        ? "#7b2fff"
+                        : "#ff4444",
               },
             ]}
           >
@@ -311,7 +336,9 @@ export default function TestStroop() {
           <Text style={[styles.est, { color: item.ink }]}>{item.word}</Text>
         )}
 
-        {fase === "finished" && <Text style={styles.mensajeFinal}>{mensajeFinal}</Text>}
+        {fase === "finished" && (
+          <Text style={styles.mensajeFinal}>{mensajeFinal}</Text>
+        )}
       </View>
 
       {fase === "running" && (
@@ -338,11 +365,15 @@ export default function TestStroop() {
       <View style={styles.stats}>
         <View style={styles.stat}>
           <Text style={styles.statLabel}>ACIERTOS</Text>
-          <Text style={[styles.statValue, { color: "#00e676" }]}>{aciertos}</Text>
+          <Text style={[styles.statValue, { color: "#00e676" }]}>
+            {aciertos}
+          </Text>
         </View>
         <View style={styles.stat}>
           <Text style={styles.statLabel}>ERRORES</Text>
-          <Text style={[styles.statValue, { color: "#F43F5E" }]}>{errores}</Text>
+          <Text style={[styles.statValue, { color: "#F43F5E" }]}>
+            {errores}
+          </Text>
         </View>
         <View style={styles.stat}>
           <Text style={styles.statLabel}>RT PROM.</Text>

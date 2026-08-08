@@ -330,7 +330,7 @@ export default function Resultados() {
       [
         "Atención selectiva (Stroop)",
         (() => {
-          const clasif = clasificarStroop(
+          const clasif = clasificarStroop(  
             stroop.efecto_stroop_ms,
             stroop.tasa_error_pct,
             stroop.aciertos_congruente,

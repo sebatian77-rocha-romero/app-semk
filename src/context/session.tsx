@@ -11,8 +11,19 @@
 // enviarSesion() ya no bloquea el envío cuando no hay cuenta logueada.
 
 import { API_ENDPOINTS } from "@/constants/api";
+import {
+  initComportamientoTracking,
+  obtenerComportamiento,
+  reiniciarComportamiento,
+} from "@/services/comportamiento";
 import { router } from "expo-router";
-import React, { createContext, useCallback, useContext, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 
 // --- Tipos ---
 interface Usuario {
@@ -35,6 +46,9 @@ interface Dispositivo {
   horas_celular: string;
   apps_distractoras: string[];
   dispositivo?: string;
+  origen?: string;
+  sistema_operativo?: string | null;
+  tipo_red?: string | null;
 }
 
 interface StroopResult {
@@ -145,6 +159,13 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({
   const [sart, setSart] = useState<SartResult | null>(null);
   const [nback, setNback] = useState<NbackResult | null>(null);
   const [cuenta, setCuenta] = useState<Cuenta | null>(null);
+
+  // --- Iniciar tracking de comportamiento (cambios de app, orientación,
+  // batería) una sola vez, igual que tracking.js se carga una vez por
+  // página en la web ---
+  useEffect(() => {
+    initComportamientoTracking();
+  }, []);
 
   // --- Checar sesión (GET /api/auth/me, cookie httpOnly) ---
   const checarSesion = useCallback(async () => {
@@ -295,6 +316,9 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({
         stroop: stroopFinal,
         sart: sartFinal,
         nback: nbackFinal,
+        // Coincide con la tabla `comportamiento_sesion` (igual que nback.js
+        // en la web, que llama a obtenerComportamiento() al armar el payload)
+        comportamiento: obtenerComportamiento(),
       };
 
       if (cuenta?.logueado && cuenta.usuario_id) {
@@ -322,6 +346,9 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({
             message: data.message || "Error al guardar la sesión.",
           };
         }
+        // Reiniciar contadores de comportamiento para la siguiente
+        // aplicación de la batería de tests.
+        reiniciarComportamiento();
         return { ok: true, sesion_id: data.sesion_id };
       } catch (err) {
         console.error("[SEMK] Error al enviar sesión:", err);
