@@ -247,63 +247,91 @@ export default function TestNback() {
     if (stimTimeoutRef.current) clearTimeout(stimTimeoutRef.current);
     setFase("finished");
 
-    const completed = Math.min(idxRef.current, seqRef.current.length);
-    const seqCompletada = seqRef.current.slice(0, completed);
-    const totalTargets = seqCompletada.filter((i) => i.isMatch).length;
-    const totalLures = seqCompletada.length - totalTargets;
+    try {
+      const completed = Math.min(idxRef.current, seqRef.current.length);
+      const seqCompletada = seqRef.current.slice(0, completed);
+      const totalTargets = seqCompletada.filter((i) => i.isMatch).length;
+      const totalLures = seqCompletada.length - totalTargets;
 
-    const avg = rtsRef.current.length
-      ? Math.round(
-          rtsRef.current.reduce((a, b) => a + b, 0) / rtsRef.current.length,
-        )
-      : 0;
+      const avg = rtsRef.current.length
+        ? Math.round(
+            rtsRef.current.reduce((a, b) => a + b, 0) / rtsRef.current.length,
+          )
+        : 0;
 
-    let dev = 0;
-    if (rtsRef.current.length > 1) {
-      dev = Math.round(
-        Math.sqrt(
-          rtsRef.current.reduce((s, r) => s + Math.pow(r - avg, 2), 0) /
-            rtsRef.current.length,
-        ),
-      );
-    }
-
-    const pctAciertos = totalTargets
-      ? parseFloat(((aciertosRef.current / totalTargets) * 100).toFixed(1))
-      : 0;
-
-    const resultado = {
-      nivel_n: nRef.current, // refleja la fase realmente alcanzada, no un valor fijo
-      pct_aciertos: pctAciertos,
-      aciertos: aciertosRef.current,
-      errores_omision: omisionesRef.current,
-      errores_comision: erroresRef.current,
-      total_targets: totalTargets,
-      total_lures: totalLures,
-      rt_promedio_ms: avg,
-      rt_desviacion_ms: dev,
-      duracion_total_ms: (DURATION - secsLeftRef.current) * 1000,
-    };
-
-    setNback(resultado);
-    setMensajeFinal("✓ BATERÍA COMPLETA — ENVIANDO RESULTADOS...");
-    setFase("enviando");
-
-    // Enviar la sesión completa YA, pasando el resultado directo
-    // (evita depender de que el estado de React ya se haya actualizado)
-    enviarSesion({ nback: resultado }).then((respuesta) => {
-      if (respuesta.ok) {
-        setMensajeFinal("✓ RESULTADOS GUARDADOS");
-      } else {
-        setMensajeFinal(
-          "⚠ No se pudo guardar en el servidor (revisa tu conexión / backend).",
+      let dev = 0;
+      if (rtsRef.current.length > 1) {
+        dev = Math.round(
+          Math.sqrt(
+            rtsRef.current.reduce((s, r) => s + Math.pow(r - avg, 2), 0) /
+              rtsRef.current.length,
+          ),
         );
-        console.warn("[SEMK] Error al enviar sesión:", respuesta.message);
       }
+
+      const pctAciertos = totalTargets
+        ? parseFloat(((aciertosRef.current / totalTargets) * 100).toFixed(1))
+        : 0;
+
+      const resultado = {
+        nivel_n: nRef.current, // refleja la fase realmente alcanzada, no un valor fijo
+        pct_aciertos: pctAciertos,
+        aciertos: aciertosRef.current,
+        errores_omision: omisionesRef.current,
+        errores_comision: erroresRef.current,
+        total_targets: totalTargets,
+        total_lures: totalLures,
+        rt_promedio_ms: avg,
+        rt_desviacion_ms: dev,
+        duracion_total_ms: (DURATION - secsLeftRef.current) * 1000,
+      };
+
+      setNback(resultado);
+      setMensajeFinal("✓ BATERÍA COMPLETA — ENVIANDO RESULTADOS...");
+      setFase("enviando");
+
+      // Enviar la sesión completa YA, pasando el resultado directo
+      // (evita depender de que el estado de React ya se haya actualizado)
+      enviarSesion({ nback: resultado })
+        .then((respuesta) => {
+          if (respuesta.ok) {
+            setMensajeFinal("✓ RESULTADOS GUARDADOS");
+          } else {
+            // Mostramos el motivo REAL (antes solo se veía un mensaje
+            // genérico y la razón se perdía en console.warn, imposible
+            // de ver sin conectar un depurador).
+            setMensajeFinal(
+              `⚠ No se pudo guardar: ${respuesta.message || "error desconocido"}`,
+            );
+            console.warn("[SEMK] Error al enviar sesión:", respuesta.message);
+          }
+          setTimeout(() => {
+            router.push("./resultados");
+          }, 2500);
+        })
+        .catch((err) => {
+          // Por si enviarSesion llegara a rechazar la promesa en vez de
+          // resolver con {ok:false} — no debería pasar, pero así no se
+          // queda la pantalla trabada sin explicación.
+          console.error("[SEMK] Excepción al enviar sesión:", err);
+          setMensajeFinal(`⚠ Error inesperado: ${String(err?.message || err)}`);
+          setTimeout(() => {
+            router.push("./resultados");
+          }, 2500);
+        });
+    } catch (err: any) {
+      // Si algo truena calculando el resultado ANTES de intentar mandarlo,
+      // esto evita que la pantalla se quede muda en "finished" sin decir
+      // nada — ahora se ve el error real en pantalla.
+      console.error("[SEMK] Error calculando resultado de N-Back:", err);
+      setMensajeFinal(
+        `⚠ Error al calcular resultados: ${String(err?.message || err)}`,
+      );
+      setFase("enviando");
       setTimeout(() => {
         router.push("./resultados");
-      }, 1500);
-    });
+      }, 2500);
+    }
   }, [setNback, enviarSesion]);
 
   function iniciarTimerGeneral() {

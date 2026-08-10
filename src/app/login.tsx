@@ -9,12 +9,18 @@
 
 import { API_ENDPOINTS } from "@/constants/api";
 import { useSession } from "@/context/session";
-import { obtenerInfoDispositivo } from "@/services/dispositivo";
+import {
+  obtenerInfoDispositivo,
+  pedirPermisoUsoPantalla,
+  tienePermisoUsoPantalla,
+} from "@/services/dispositivo";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   Alert,
+  AppState,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -99,6 +105,35 @@ export default function Formulario() {
   const [fechaNac, setFechaNac] = useState("");
   const [carrera, setCarrera] = useState("");
   const [usoTelefono, setUsoTelefono] = useState("");
+  const [permisoUsoPantalla, setPermisoUsoPantalla] = useState<
+    "verificando" | "concedido" | "no_concedido"
+  >("verificando");
+
+  useEffect(() => {
+    if (Platform.OS !== "android") {
+      setPermisoUsoPantalla("no_concedido");
+      return;
+    }
+    tienePermisoUsoPantalla().then((ok) =>
+      setPermisoUsoPantalla(ok ? "concedido" : "no_concedido"),
+    );
+
+    // Cuando el usuario activa el permiso en Ajustes y regresa a la app
+    // (la app pasa de background a active), lo volvemos a checar — no
+    // hay forma de saber "ya lo activaste" sin esto.
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next === "active") {
+        tienePermisoUsoPantalla().then((ok) =>
+          setPermisoUsoPantalla(ok ? "concedido" : "no_concedido"),
+        );
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
+  async function activarUsoRealPantalla() {
+    await pedirPermisoUsoPantalla();
+  }
   const [apps, setApps] = useState("");
   const [appsOtra, setAppsOtra] = useState("");
 
@@ -366,6 +401,36 @@ export default function Formulario() {
           </View>
         )}
 
+        {/* ── Uso real de pantalla (opcional, solo Android) ── */}
+        {Platform.OS === "android" && (
+          <View style={styles.usoRealBox}>
+            {permisoUsoPantalla === "concedido" ? (
+              <Text style={styles.usoRealTextOk}>
+                ✓ Acceso a datos de uso activado — tus respuestas se
+                complementarán con tu tiempo de pantalla real de las últimas
+                24h.
+              </Text>
+            ) : (
+              <>
+                <Text style={styles.usoRealText}>
+                  Opcional: activa el acceso a datos de uso de Android para que
+                  también registremos tu tiempo de pantalla real (además de lo
+                  que acabas de responder arriba).
+                </Text>
+                <Pressable
+                  style={styles.usoRealBtn}
+                  onPress={activarUsoRealPantalla}
+                  disabled={permisoUsoPantalla === "verificando"}
+                >
+                  <Text style={styles.usoRealBtnText}>
+                    ACTIVAR ACCESO A DATOS DE USO
+                  </Text>
+                </Pressable>
+              </>
+            )}
+          </View>
+        )}
+
         <Pressable
           style={({ pressed }) => [
             styles.continuarButton,
@@ -464,6 +529,40 @@ const styles = StyleSheet.create({
     fontSize: 15,
     letterSpacing: 1,
     textAlign: "center",
+  },
+  usoRealBox: {
+    borderWidth: 1,
+    borderColor: "#7b2fff",
+    borderRadius: 4,
+    padding: 14,
+    marginBottom: 20,
+    backgroundColor: "rgba(123,47,255,0.06)",
+  },
+  usoRealText: {
+    fontFamily: "VT323",
+    color: "#94A3B8",
+    fontSize: 15,
+    lineHeight: 20,
+    marginBottom: 10,
+  },
+  usoRealTextOk: {
+    fontFamily: "VT323",
+    color: "#00E676",
+    fontSize: 15,
+    lineHeight: 20,
+  },
+  usoRealBtn: {
+    borderWidth: 2,
+    borderColor: "#7b2fff",
+    borderRadius: 4,
+    paddingVertical: 10,
+    alignItems: "center",
+  },
+  usoRealBtnText: {
+    fontFamily: "VT323",
+    color: "#7b2fff",
+    fontSize: 15,
+    letterSpacing: 1,
   },
   continuarButton: {
     borderWidth: 3,

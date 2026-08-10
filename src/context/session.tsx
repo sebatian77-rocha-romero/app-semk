@@ -49,6 +49,8 @@ interface Dispositivo {
   origen?: string;
   sistema_operativo?: string | null;
   tipo_red?: string | null;
+  tiempo_pantalla_real_min?: number | null;
+  app_mas_usada_real?: string | null;
 }
 
 interface StroopResult {
