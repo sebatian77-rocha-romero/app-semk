@@ -1,0 +1,13 @@
+diff --git a/node_modules/@brighthustle/react-native-usage-stats-manager/android/src/main/java/com/usagestatsmanager/UsageStatsManagerModule.kt b/node_modules/@brighthustle/react-native-usage-stats-manager/android/src/main/java/com/usagestatsmanager/UsageStatsManagerModule.kt
+index 4686d66..350f3d2 100644
+--- a/node_modules/@brighthustle/react-native-usage-stats-manager/android/src/main/java/com/usagestatsmanager/UsageStatsManagerModule.kt
++++ b/node_modules/@brighthustle/react-native-usage-stats-manager/android/src/main/java/com/usagestatsmanager/UsageStatsManagerModule.kt
+@@ -77,7 +77,7 @@ class UsageStatsManagerModule(reactContext: ReactApplicationContext) :
+     return true
+   }
+ 
+-  @ReactMethod(isBlockingSynchronousMethod = true)
++  @ReactMethod
+   fun showUsageAccessSettings(packageName: String) {
+     val intent = Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)
+     if (packageExists(packageName)) {
