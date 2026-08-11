@@ -14,6 +14,29 @@ export interface InfoDispositivo {
 // no cuente como "la app que más usas".
 const PAQUETE_PROPIO = "com.sebaz.SEMK";
 
+// Tope duro de longitud, como red de seguridad: la columna
+// `sistema_operativo` en la base de datos es VARCHAR(60). Nunca debe
+// tronar el guardado de la sesión por un valor de metadata inesperado.
+function limitar(texto: string | null, maxLen: number): string | null {
+  if (!texto) return null;
+  return texto.length > maxLen ? texto.slice(0, maxLen) : texto;
+}
+
+function construirSistemaOperativo(): string | null {
+  // Se evita Device.osName: en ciertos dispositivos (p. ej. Samsung sin
+  // Google Play Services activo) regresa el build fingerprint completo
+  // en vez de "Android", lo que rompe el guardado (columna VARCHAR(60)).
+  // Platform.OS es siempre corto y confiable ("android" / "ios").
+  const base =
+    Platform.OS === "android"
+      ? "Android"
+      : Platform.OS === "ios"
+        ? "iOS"
+        : Platform.OS;
+  const texto = Device.osVersion ? `${base} ${Device.osVersion}` : base;
+  return limitar(texto, 60);
+}
+
 function mapearTipoDispositivo(): "movil" | "tablet" | "escritorio" {
   switch (Device.deviceType) {
     case Device.DeviceType.TABLET:
@@ -36,9 +59,8 @@ function mapearTipoDispositivo(): "movil" | "tablet" | "escritorio" {
 export async function tienePermisoUsoPantalla(): Promise<boolean> {
   if (Platform.OS !== "android") return false;
   try {
-    const { checkForPermission } = await import(
-      "@brighthustle/react-native-usage-stats-manager",
-    );
+    const { checkForPermission } =
+      await import("@brighthustle/react-native-usage-stats-manager");
     return !!(await checkForPermission());
   } catch {
     // Librería no linkeada (p. ej. build vieja sin este paquete todavía,
@@ -50,9 +72,8 @@ export async function tienePermisoUsoPantalla(): Promise<boolean> {
 export async function pedirPermisoUsoPantalla(): Promise<void> {
   if (Platform.OS !== "android") return;
   try {
-    const { showUsageAccessSettings } = await import(
-      "@brighthustle/react-native-usage-stats-manager",
-    );
+    const { showUsageAccessSettings } =
+      await import("@brighthustle/react-native-usage-stats-manager");
     showUsageAccessSettings(PAQUETE_PROPIO);
   } catch (err) {
     console.warn(
@@ -80,9 +101,8 @@ async function obtenerUsoRealPantalla(): Promise<{
       return { tiempo_pantalla_real_min: null, app_mas_usada_real: null };
     }
 
-    const { queryAndAggregateUsageStats } = await import(
-      "@brighthustle/react-native-usage-stats-manager",
-    );
+    const { queryAndAggregateUsageStats } =
+      await import("@brighthustle/react-native-usage-stats-manager");
 
     const ahora = Date.now();
     const hace24h = ahora - 24 * 60 * 60 * 1000;
@@ -114,14 +134,13 @@ async function obtenerUsoRealPantalla(): Promise<{
 }
 
 export async function obtenerInfoDispositivo(): Promise<InfoDispositivo> {
-  const sistema_operativo =
-    [Device.osName, Device.osVersion].filter(Boolean).join(" ") || null;
+  const sistema_operativo = construirSistemaOperativo();
 
   let tipo_red: string | null = null;
   try {
     const Network = await import("expo-network");
     const estadoRed = await Network.getNetworkStateAsync();
-    tipo_red = estadoRed.type ?? null;
+    tipo_red = limitar(estadoRed.type ?? null, 10);
   } catch {
     // expo-network no disponible — se queda en null
   }
@@ -135,6 +154,7 @@ export async function obtenerInfoDispositivo(): Promise<InfoDispositivo> {
     sistema_operativo,
     tipo_red,
     tiempo_pantalla_real_min,
-    app_mas_usada_real,
+    // Columna app_mas_usada_real es VARCHAR(100) — mismo tope de seguridad
+    app_mas_usada_real: limitar(app_mas_usada_real, 100),
   };
 }

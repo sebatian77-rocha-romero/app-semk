@@ -145,7 +145,6 @@ export default function TestNback() {
     }
 
     const item = seqRef.current[idxRef.current];
-    waitingRef.current = true;
     blankActiveRef.current = false;
     setEsperandoRespuesta(true);
     setFeedbackTxt("");
@@ -159,8 +158,13 @@ export default function TestNback() {
       useNativeDriver: false,
     }).start();
 
+    // waitingRef solo se activa DESPUÉS del repintado, junto con
+    // rtStartRef — si se activara antes, una respuesta ultrarrápida
+    // podría calcularse contra un rtStartRef todavía en 0 (o del ítem
+    // anterior), produciendo un RT gigante que rompe el guardado en BD.
     requestAnimationFrame(() => {
       rtStartRef.current = Date.now();
+      waitingRef.current = true;
     });
 
     stimTimeoutRef.current = setTimeout(() => {
@@ -204,7 +208,14 @@ export default function TestNback() {
     setEsperandoRespuesta(false);
     if (stimTimeoutRef.current) clearTimeout(stimTimeoutRef.current);
 
-    const rt = Math.round(Date.now() - rtStartRef.current);
+    // Tope de seguridad: un RT humano real nunca pasa de unos pocos
+    // segundos. Si por cualquier motivo rtStartRef quedó sin fijar (o
+    // desfasado), esto evita mandar un valor absurdo que rompa el
+    // guardado en BD (columna DECIMAL(8,2)).
+    const rt = Math.min(
+      Math.max(Math.round(Date.now() - rtStartRef.current), 0),
+      10000,
+    );
     const item = seqRef.current[idxRef.current];
     const esMatch = idxRef.current >= nRef.current && item.isMatch;
 
@@ -337,16 +348,21 @@ export default function TestNback() {
   function iniciarTimerGeneral() {
     if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
     timerIntervalRef.current = setInterval(() => {
-      setSecsLeft((prev) => {
-        if (prev <= 1) {
-          if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
-          terminarTest();
-          return 0;
-        }
-        return prev - 1;
-      });
+      setSecsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
   }
+
+  // terminarTest() actualiza el estado del contexto (setNback) y dispara
+  // enviarSesion() — no puede llamarse desde dentro del updater de
+  // setSecsLeft de arriba (React no permite actualizar otro componente
+  // mientras procesa ese estado). Por eso se dispara aquí, en un efecto
+  // separado que reacciona al cambio.
+  useEffect(() => {
+    if ((fase === "practica" || fase === "real") && secsLeft <= 0) {
+      if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+      terminarTest();
+    }
+  }, [secsLeft, fase, terminarTest]);
 
   useEffect(() => {
     return () => {

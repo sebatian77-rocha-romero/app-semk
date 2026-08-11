@@ -109,11 +109,15 @@ export default function TestStroop() {
 
   const cargarItem = useCallback(() => {
     answeredRef.current = false;
-    lockedRef.current = false;
+    lockedRef.current = true; // bloqueado hasta que rtStartRef quede fijo
     setFeedback({});
-    // Marcar el inicio del RT después del repintado, igual que requestAnimationFrame en la web
+    // lockedRef se libera DESPUÉS del repintado, junto con rtStartRef —
+    // si se liberara antes, una respuesta ultrarrápida podría calcularse
+    // contra un rtStartRef todavía en 0 (o del ítem anterior),
+    // produciendo un RT gigante que rompe el guardado en BD.
     requestAnimationFrame(() => {
       rtStartRef.current = Date.now();
+      lockedRef.current = false;
     });
   }, []);
 
@@ -189,19 +193,23 @@ export default function TestStroop() {
   useEffect(() => {
     if (fase !== "running") return;
     timerRef.current = setInterval(() => {
-      setSecsLeft((prev) => {
-        if (prev <= 1) {
-          if (timerRef.current) clearInterval(timerRef.current);
-          terminarTest();
-          return 0;
-        }
-        return prev - 1;
-      });
+      setSecsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
   }, [fase]);
+
+  // terminarTest() actualiza el estado del contexto (setStroop) — no puede
+  // llamarse desde dentro del updater de setSecsLeft de arriba (React no
+  // permite actualizar otro componente mientras procesa ese estado). Por
+  // eso se dispara aquí, en un efecto separado que reacciona al cambio.
+  useEffect(() => {
+    if (fase === "running" && secsLeft <= 0) {
+      if (timerRef.current) clearInterval(timerRef.current);
+      terminarTest();
+    }
+  }, [secsLeft, fase, terminarTest]);
 
   function iniciarCountdown() {
     setFase("countdown");
@@ -226,7 +234,14 @@ export default function TestStroop() {
     answeredRef.current = true;
     lockedRef.current = true;
 
-    const rt = Math.round(Date.now() - rtStartRef.current);
+    // Tope de seguridad: un RT humano real nunca pasa de unos pocos
+    // segundos. Si por cualquier motivo rtStartRef quedó sin fijar (o
+    // desfasado), esto evita mandar un valor absurdo que rompa el
+    // guardado en BD (columna DECIMAL(8,2)).
+    const rt = Math.min(
+      Math.max(Math.round(Date.now() - rtStartRef.current), 0),
+      10000,
+    );
     const actual = seqRef.current[idx];
     const ok = color === actual.answer;
 

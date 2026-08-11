@@ -48,6 +48,12 @@
         "projectId": "7ae3182f-49c2-498e-bf23-1d619478e152"
       }
     },
-    "owner": "semks-team"
+    "owner": "semks-team",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/7ae3182f-49c2-498e-bf23-1d619478e152"
+    }
   }
 }
